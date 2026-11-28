@@ -233,7 +233,7 @@ Per-robot launchers and setup guides live in [`examples/hardware/`](./examples/h
 For questions or collaboration, feel free to reach out via WeChat:
 
 <p align="left">
-  <img src="https://github.com/user-attachments/assets/f431e310-09e1-4744-8ce0-f45062c65c8c" alt="WeChat QR Code" width="200" />
+  <img src="https://github.com/user-attachments/assets/1631b498-462d-4d04-b8a1-c85cb97dba5e" alt="WeChat QR Code" width="200" />
 </p>
 
 ## 👷‍♂️ Contributing
