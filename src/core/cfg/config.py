@@ -793,7 +793,7 @@ warnings.filterwarnings(
     module=r"pydantic\._internal\._generate_schema",
 )
 
-if platform.system() == "Windows":
+if sys.platform == "win32":
     import regex as re
 else:
     import re  # type: ignore

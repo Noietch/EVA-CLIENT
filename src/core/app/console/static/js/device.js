@@ -108,15 +108,12 @@ class DevicePanel {
 
   async select(kind, value) {
     const selected = {...this.data.selected};
-    const values = structuredClone(this.data.values);
-    if (kind === "robot") {
-      values.robot.mode = value;
-    } else selected[kind] = value;
+    if (kind !== "robot") selected[kind] = value;
     this.pending = true;
     this.updateControls();
     try {
       const before = await apiGet("/api/device_settings");
-      const response = await apiPost("/api/device_selection", kind === "robot" ? {selected, values} : {selected});
+      const response = await apiPost("/api/device_selection", kind === "robot" ? {selected, robot_mode: value} : {selected});
       if (response.ok === false) throw new Error(response.error);
       for (let attempt = 0; attempt < 120; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 250));

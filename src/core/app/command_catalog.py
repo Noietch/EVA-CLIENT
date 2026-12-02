@@ -55,6 +55,7 @@ _COMMANDS = (
     ("manual_qpos", "web:manual_qpos:{qpos}", ()),
     ("manual_dispatch", "web:manual_dispatch:{dispatch}", ("bm-send",)),
     ("manual_send", "web:manual_send", ("bm-send",)),
+    ("manual_save_home", "web:manual_save_home:{payload}", ("bm-save-target", "bm-save-measured")),
     ("manual_home", "web:manual_home", ("bm-home",)),
     ("collect_home", "web:collect_home", ("b-collect-home",)),
     ("collect_start", "web:collect_start", ()),

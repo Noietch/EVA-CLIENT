@@ -36,9 +36,9 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/eva --language en   # open http://127.0.0.1:8080
 ```
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2" controls muted></video>
-</p>
+https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2
+
+[Watch the demo in 1080p (MP4)](https://colalab.net/projects/eva-client/assets/demos/promo.mp4)
 
 ## ✨ Key Features
 
@@ -83,7 +83,8 @@ For a tour of all eight tabs, see [🧭 Web console](./docs/en/console.md).
 
 ## 🎉 What's New
 
-- 🔥 **[2026-11-17] EVA-Client 0.3.0: a redesigned console for the whole data loop.** Run a full collection campaign from one console: plan tasks with or without reference photos, bring up a robot from the new DEVICE tab, collect slot by slot with camera health checks, monitor throughput and QC from the new DASHBOARD, then review, retake, and deliver. Follow the end-to-end [data collection SOP](./docs/en/data_collection_sop.md). Evaluation now runs on task sets with milestones and per-attempt tracking, [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) policies connect natively, and coding-agent skills now live in [`.agents/skills`](.agents/skills). Client-side EVA-SIM support is in place, with the simulator coming soon. See the [changelog](./CHANGELOG.md) for details.
+- 🔥 **[2026-12-01] Agentic robot control with `eva agent`.** Give Codex, Claude Code, or a model trained with [PEAR](https://github.com/mit-han-lab/pear) a task in natural language. The agent can read joint positions and camera images through EVA's local MCP server. With motion enabled, it can move the robot and check the next observation. Each run saves its trajectory and reported token usage. [Agent setup and examples](./docs/en/agent.md)
+- 🔥 **[2026-11-17] EVA-Client 0.3.0: a redesigned console for the whole data loop.** Run a full collection campaign from one console: plan tasks with or without reference photos, bring up a robot from the new DEVICE tab, collect slot by slot with camera health checks, monitor throughput and QC from the new DASHBOARD, then review, retake, and deliver. Follow the end-to-end [data collection SOP](./docs/en/data_collection_sop.md). Evaluation now runs on task sets with milestones and per-attempt tracking, [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) policies connect natively, and coding-agent skills now live in [`.agents/skills`](.agents/skills). See the [changelog](./CHANGELOG.md) for details.
 - 🔥 **[2026-08-28] EVA-Client 0.2.0.** WebXR-based VR controller teleoperation, ARX X5 hardware, dual-YAM leader-follower data collection, export to LeRobot v3.0, MCAP, and HDF5, and coding-agent skills for adding robots, calibrating cameras, and debugging robot SDKs.
 - 🔥 **[2026-08-28] EVA-MHS Preview.** Inspired by Anthropic's [Model Hardware Standard (MHS) research preview](https://www.anthropic.com/news/model-hardware-standard-research-preview), EVA-MHS explores an MHS-style agent-to-hardware interface for robotics. Its MCP service lets coding agents inspect runtime state, call policy models, and directly control robots. EVA-MHS is available on the `dev/mcp_preview` branch and will be formally released in a future update.
 - 🔥 **[2026-07-22] New RL Workspace.** Human-in-the-loop (HIL) intervention during policy rollouts and real-time value-curve visualization. See the [RL workspace and HIL intervention demo](./docs/en/console.md#rl-and-human-intervention).
@@ -219,6 +220,7 @@ Per-robot launchers and setup guides live in [`examples/hardware/`](./examples/h
 | [🧾 Data collection SOP](./docs/en/data_collection_sop.md) | End-to-end campaign: plan, collect, monitor, QC, repair, deliver |
 | [🗂️ Collection scene plans](./docs/en/collection_scene_plan.md) | Task sets, scenes, objects, and planned collection slots |
 | [🔌 Control channel](./docs/en/control-channel.md) | Headless ZMQ commands for deploy, eval, RL, and collection |
+| [Agent and robot MCP](./docs/en/agent.md) | Configure Codex, Claude Code, or a PEAR checkpoint to use EVA robot tools |
 | [🔬 Development](./docs/en/development.md) | Tests, lint, type-check, and how the robot side is faked |
 
 ## 🗺️ Roadmap

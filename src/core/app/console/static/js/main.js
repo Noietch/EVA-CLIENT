@@ -3,7 +3,7 @@
 import { $, LIVE, S, apiGet, apiPost, releaseCameraImage, setCommandMetadata } from "./core.js";
 import { initLocale } from "./i18n.js";
 import { closeChartModal, drawLiveCharts, liveDimsAll, onScrubInput, openChartModal, resetLiveSeries } from "./charts.js";
-import { cancelDebugIntent, applyTune, applyManualTune, renderConfig, manualConnect, manualDisconnect, manualDispatchToggle, enterManualSim, applyStatus, pauseSetup, replayIsLocalMode, resumeSetup, retrySetup, startRunFromDebug, updateGuide } from "./run.js";
+import { cancelDebugIntent, applyTune, applyManualTune, renderConfig, saveManualHome, manualConnect, manualDisconnect, manualDispatchToggle, enterManualSim, applyStatus, pauseSetup, replayIsLocalMode, resumeSetup, retrySetup, startRunFromDebug, updateGuide } from "./run.js";
 import { handleCollectionReviewInput, resetCollectionReviewInput, changeCollectionExportFormat, changeCollectionSlotFilter, changeCollectionSlotPage, clearReviewPlayback, collectConfigured, downloadCollectionAssetsFromHf, downloadCollectionTaskSetFromHf, exportCollectionQuality, installCollectKeyboardControls, pollEpisodeHistory, renderCollect, renderCollectControls, renderRolloutSave, returnReviewToLive, reviewActiveInCurrentTab, saveAnnotation, startCollectFromTab, submitEpisodeNote, submitEpisodeQc, submitQc, toggleCollectionSlotAll, uploadCollectionDatasetToHf, uploadCollectionQuality } from "./collect.js";
 import { evalResetOrCancel, evalSetup, evalRunToggle, evalResumeOnEnter, submitEvalScore, loadEvalResults, renderEvalSelectors, loadResultsAll, tpSeek, tpToggle, trialPopClose } from "./eval.js";
 import { handleVisibilityChange, replayPlay, replayStop, replayToggle, seekReplay, loop, pollFrame, pollScene, refreshCameraStreams, exitReplayMode } from "./replay.js";
@@ -30,6 +30,8 @@ const FIXED_COMMANDS = {
   "bm-connect": "web:connect",
   "bm-send": "web:manual_send",
   "bm-home": "web:manual_home",
+  "bm-save-target": "web:manual_save_home:{payload}",
+  "bm-save-measured": "web:manual_save_home:{payload}",
   "b-collect-toggle": "web:collect_start|web:operator_action:accept:ui",
   "b-collect-cancel": "web:collect_cancel",
   "b-collect-home": "web:collect_home",
@@ -537,6 +539,8 @@ if ($("b-replay-setup-resume")) $("b-replay-setup-resume").onclick = resumeSetup
 if ($("b-replay-setup-retry")) $("b-replay-setup-retry").onclick = retrySetup;
 $("bm-connect").onclick = () => (S.realRequested ? manualDisconnect() : manualConnect());
 $("bm-send").onclick = manualDispatchToggle;
+$("bm-save-target").onclick = () => saveManualHome("target");
+$("bm-save-measured").onclick = () => saveManualHome("measured");
 $("bm-home").onclick  = () => apiPost("/api/manual_home");
 $("b-manual-tune-apply").onclick = applyManualTune;
 $("manual-tune-publish-rate").onkeydown = (e) => { if (e.key === "Enter") applyManualTune(); };

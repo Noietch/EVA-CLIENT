@@ -209,7 +209,9 @@ class XPolicyLabPolicyClient(PolicyClient):
 
         try:
             with self._request_lock:
-                self._ws.send(msgpack.packb(frame, default=msgpack_numpy.encode, use_bin_type=True))
+                message = msgpack.packb(frame, default=msgpack_numpy.encode, use_bin_type=True)
+                assert isinstance(message, bytes)
+                self._ws.send(message)
                 raw = self._ws.recv(timeout=timeout_s or self._request_timeout_s)
             if isinstance(raw, str):
                 raise PolicyRequestError(raw)

@@ -1171,7 +1171,7 @@ def _handle_web_command(
                 ):
                     raise ValueError("Stop control before starting devices")
                 operation("starting")
-                if not settings.workspace.saved:
+                if not settings.workspace.saved.get("selected"):
                     settings.service.request(
                         "save", {"selected": settings.workspace.initial_selection(config)}
                     )
@@ -1319,6 +1319,20 @@ def _handle_web_command(
 
     if verb == "manual_send":
         manual_send(config, runtime, session)
+        return
+
+    if verb == "manual_save_home":
+        assert runtime.console_ctx is not None
+        try:
+            body = json.loads(arg)
+            if not isinstance(body, dict):
+                raise ValueError("Expected a pose object")
+            runtime.console_ctx.save_manual_home(body)
+            result = {"ok": True}
+        except (ValueError, TypeError, OverflowError, OSError, RuntimeError) as error:
+            result = {"ok": False, "error": str(error)}
+        previous = session.manual_home_save or {}
+        session.manual_home_save = {**result, "revision": previous.get("revision", 0) + 1}
         return
 
     if verb == "manual_home":
@@ -1750,7 +1764,13 @@ def run(
     # log is the "still alive" signal. State transitions already log via set_status /
     # set_phase; this fills the gaps during a long RUNNING stretch.
     last_heartbeat = 0.0
+    agent_mcp = None
     try:
+        if (config.get("agent_mcp") or {}).get("enabled", False):
+            from tools.agent.core.mcp_server import AgentMCP
+
+            agent_mcp = AgentMCP(config.agent_mcp, runtime, session)
+            agent_mcp.start()
         while session.status is not SessionStatus.EXIT and not transport.is_shutdown():
             # Multi-ckpt: a switch_ckpt swaps in the active ckpt's full config.
             effective = runtime.active_config or config
@@ -1802,6 +1822,9 @@ def run(
                         dispatch=handle_command,
                     )
                     effective = runtime.active_config or config
+
+            if agent_mcp is not None:
+                agent_mcp.dispatch(effective)
 
             if (
                 session.mode in (SessionMode.REAL, SessionMode.SIM)
@@ -1956,6 +1979,8 @@ def run(
             ):
                 loop_rate.sleep()
     finally:
+        if agent_mcp is not None:
+            agent_mcp.close()
         finish_local_rollout(runtime.active_config or config, runtime, session, "interrupted")
         stop_console_server(runtime)
         gc.callbacks.remove(log_gc_timing)

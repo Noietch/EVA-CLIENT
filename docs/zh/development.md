@@ -6,6 +6,8 @@
 
 ## 检查
 
+完整套件包含 30 项测试。安装 Python 的 `dev` 和 `agent` 两个 extra、Node.js、Codex 和 Claude Code，并确保 `codex` 和 `claude` 在 PATH 中。Linux 还需要可用的 Bubblewrap 用户命名空间。模型端点使用本机测试服务，机器人使用 fake 节点。若按用户目录安装了 CLI，先执行 `export PATH="$HOME/.local/bin:$PATH"`。[下载与安装](agent.md)
+
 在仓库根目录下运行检查：
 
 ```bash
@@ -29,7 +31,7 @@ Makefile 默认使用 `.venv/bin/python`。它会屏蔽 GPU 可见性、选用 C
 对于小改动，可以只运行相关的测试，例如：
 
 ```bash
-make test-unit PYTEST='.venv/bin/python -m pytest tests/unit/test_control_channel.py'
+make test-unit PYTEST='.venv/bin/python -m pytest tests/unit/test_ros2.py'
 ```
 
 每个 Python 测试都声明一个层级标记：`unit`、`integration` 或 `static`。集成测试覆盖本地 HTTP/socket 服务、录制格式、模拟硬件、数据采集、评测和回放，但不能证明真实机器人、相机、仿真器、远程策略或发布行为的正确性。

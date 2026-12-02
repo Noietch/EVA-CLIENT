@@ -3,14 +3,19 @@
 import json
 from pathlib import Path
 
+import h5py
 import numpy as np
+import pyarrow.parquet as pq
 import pytest
+from mcap.reader import make_reader
+from openpi_client import msgpack_numpy
 
 from core.config import ConfigDict, load_config
 from core.recorder.episode import EpisodeLogger
 from core.types import CollectionRawBatch, CollectionRawSample, RawCollectionSnapshot
 from core.utils import dataset_upload
 from robots.base import ActuatorGroup, CameraSpec, ObservationSchema, Robot
+from tools.conversion import export_dataset
 from transport.dataset import DatasetTransport
 
 pytestmark = pytest.mark.integration
@@ -138,3 +143,33 @@ def test_record_replay_export_upload_round_trip(tmp_path, async_save):
         (0, "pass"),
         (1, "fail"),
     ]
+
+    # Read the exported copy with each format's native reader.
+    for fmt in ("lerobot_v3", "hdf5", "mcap"):
+        dest = tmp_path / fmt
+        summary = export_dataset(published, dest, dataset_format=fmt)
+        assert summary.episodes == 2
+        if fmt == "lerobot_v3":
+            table = pq.read_table(dest / "data/chunk-000/file-000.parquet")
+            np.testing.assert_allclose(table[keys.action_key].to_pylist(), np.tile(actions, (2, 1)))
+        elif fmt == "hdf5":
+            with h5py.File(dest / "data/chunk-000/episode_000000.hdf5") as episode:
+                columns = {
+                    item.attrs["key"]: item["value"][:] for item in episode["columns"].values()
+                }
+                np.testing.assert_allclose(columns[keys.action_key], actions)
+                images = episode["images/item_000000/value"]
+                assert isinstance(images, h5py.Dataset)
+                frames = images[:]
+                assert frames.shape == (3, 16, 16, 3)
+        else:
+            with (dest / "data/chunk-000/episode_000000.mcap").open("rb") as stream:
+                records = list(make_reader(stream).iter_messages())
+            assert [channel.topic for _, channel, _ in records] == [
+                "episode",
+                *(["episode/image/observation.images.cam_high"] * 3),
+            ]
+            np.testing.assert_allclose(
+                msgpack_numpy.unpackb(records[0][2].data)["columns"][keys.action_key], actions
+            )
+            assert msgpack_numpy.unpackb(records[-1][2].data).mean() == pytest.approx(160, abs=5)

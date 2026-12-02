@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+import os
+
+# imageio-ffmpeg otherwise runs Python's os.setpgrp in the forked child.
+# JAX and the recorder already have live threads when video encoding starts.
+if os.name == "posix":
+    os.environ.setdefault("IMAGEIO_FFMPEG_NO_PREVENT_SIGINT", "1")
+
 DATASET_VIDEO_GOP_SIZE = 30
 
 

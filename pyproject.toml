@@ -41,6 +41,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+agent = [
+    "httpx>=0.27.1,<1",
+    "mcp==1.30.0",
+    "uvicorn>=0.31.1",
+]
 dev = [
     "pyright==1.1.408",
     "pytest==8.3.5",
@@ -91,6 +96,7 @@ ignore = ["UP042"]
 
 [tool.pyright]
 include = ["src", "tests"]
+pythonVersion = "3.11"
 typeCheckingMode = "basic"
 venvPath = "."
 venv = ".venv"

@@ -12,6 +12,7 @@ import dataclasses
 import importlib.util
 import logging
 import threading
+import time
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import numpy as np
@@ -95,6 +96,10 @@ class TransportBridge(abc.ABC):
             episode exhausted, transport shut down).
         """
         ...
+
+    def get_policy_frame(self) -> Observation | None:
+        """Read policy input using the transport's usual observation path."""
+        return self.get_frame()
 
     @abc.abstractmethod
     def publish_action(self, action: np.ndarray, target: str = "real") -> None:
@@ -411,6 +416,7 @@ class _RosTransportBase(TransportBridge):
     _bridge: Any
     _freshness: StreamFreshness
     _image_rate: ImageRateTracker
+    _group_state_received_at: dict[str, float | None]
     _camera_deques: dict[str, collections.deque]
     _collection_camera_deques: dict[str, collections.deque]
     _collection_qpos_deques: dict[str, collections.deque]
@@ -418,6 +424,7 @@ class _RosTransportBase(TransportBridge):
     _collection_action_qpos_deques: dict[str, collections.deque]
     _collection_action_eef_deques: dict[str, collections.deque]
     _last_acquire_stamp: float | None
+    _collection_capture_active: bool = False
 
     @abc.abstractmethod
     def _stamp_to_sec(self, msg: Any) -> float:
@@ -449,6 +456,19 @@ class _RosTransportBase(TransportBridge):
                 deque.popleft()
             deque.append(msg)
         self._freshness.mark()
+
+    def _append_group_state(self, name: str, deque: collections.deque, msg: Any) -> None:
+        with self._deque_guard():
+            self._append_msg(deque, msg)
+            self._group_state_received_at[name] = time.monotonic()
+
+    def seconds_since_last_qpos_recv(self) -> float | None:
+        """Age of the oldest required joint or separate gripper feedback stream."""
+        with self._deque_guard():
+            stamps = tuple(self._group_state_received_at.values())
+        if not stamps or None in stamps:
+            return None
+        return time.monotonic() - min(stamp for stamp in stamps if stamp is not None)
 
     def _append_collection_msg(self, deque: collections.deque, msg: Any) -> None:
         with self._deque_guard():

@@ -83,6 +83,8 @@ control_channel = dict(
     port=5757,
 )
 
+agent_mcp = dict(enabled=False, port=8765, allow_motion=False)
+
 eval_cfg = {}  # Empty dict marks a non-eval config; eval configs fill this block.
 
 # RL workspace configuration. Empty keeps the RL tab unavailable; dedicated RL

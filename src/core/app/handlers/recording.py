@@ -1505,10 +1505,10 @@ def collect_stop(config: ConfigDict, runtime: RuntimeState, session: SessionStat
     saved = False
     save_error = ""
     logger_obj = runtime.episode_logger
-    is_collection_episode = logger_obj is not None and logger_obj.is_collection_enabled
-    sim_recording_url = _sim_recording_url(config) if is_collection_episode else ""
+    sim_recording_url = ""
     console_ctx = getattr(runtime, "console_ctx", None)
-    if is_collection_episode:
+    if logger_obj is not None and logger_obj.is_collection_enabled:
+        sim_recording_url = _sim_recording_url(config)
         try:
             stop_collection_capture(runtime)
             if sim_recording_url:
@@ -1516,11 +1516,11 @@ def collect_stop(config: ConfigDict, runtime: RuntimeState, session: SessionStat
         except Exception as error:
             cleanup_errors: list[Exception] = []
             try:
-                runtime.episode_logger.cancel_sim_recording()
+                logger_obj.cancel_sim_recording()
             except Exception as cancel_error:
                 cleanup_errors.append(cancel_error)
             try:
-                runtime.episode_logger.cancel_episode("SIM recording stop failed")
+                logger_obj.cancel_episode("SIM recording stop failed")
             except Exception as cancel_error:
                 cleanup_errors.append(cancel_error)
             session.status = SessionStatus.READY
@@ -1541,6 +1541,7 @@ def collect_stop(config: ConfigDict, runtime: RuntimeState, session: SessionStat
             saved = logger_obj.end_episode()
             save_job = logger_obj._last_save_job
             if saved and sim_recording_url:
+                assert save_job is not None
                 if console_ctx is not None:
                     console_ctx.register_collection_save_job(
                         save_job, str(session.selected_collect_set or "")

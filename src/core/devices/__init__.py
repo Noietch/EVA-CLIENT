@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -32,17 +33,18 @@ class DeviceWorkspace:
         self.path = self.path.expanduser().resolve()
         self.hardware = HardwareCatalog()
         self.catalog = self.hardware.catalog
-        self.saved = yaml.safe_load(self.path.read_text()) if self.path.exists() else {}
-        self.saved = self.saved or {}
-        if self.saved and self.saved["selected"].get("teleop") in {"joint", "transport"}:
+        self.saved: dict[str, Any] = (
+            (yaml.safe_load(self.path.read_text()) or {}) if self.path.exists() else {}
+        )
+        if self.saved.get("selected", {}).get("teleop") in {"joint", "transport"}:
             # Retired UI selections migrate on read; preserve all parameter overrides.
             robot = self.saved["selected"]["robot"]
             self.saved["selected"]["teleop"] = self.catalog["robot"][robot]["defaults"]["teleop"]
-        if self.saved and self.saved["selected"].get("camera") == "x5_d405":
+        if self.saved.get("selected", {}).get("camera") == "x5_d405":
             self.saved["selected"]["camera"] = "x5_d405_day"
 
     def initial_selection(self, config: ConfigDict) -> dict[str, str]:
-        if self.saved:
+        if self.saved.get("selected"):
             return dict(self.saved["selected"])
         return {
             "robot": config.robot.type,
@@ -138,6 +140,23 @@ class DeviceWorkspace:
             name = selected[kind]
             key = f"{name}@{selected['robot']}" if kind == "teleop" else name
             overrides.setdefault(kind, {})[key] = self.difference(defaults[kind], resolved[kind])
+        self._write(saved)
+        return resolved
+
+    def save_initial_qpos(self, robot: str, qpos: list[float]) -> None:
+        """Update only this robot's home, including on an unconfigured workstation."""
+        if robot not in self.catalog["robot"]:
+            raise ValueError(f"Unknown robot: {robot}")
+        dim = ROBOT_REGISTRY.build(robot).total_action_dim
+        if len(qpos) != dim or not all(type(x) in (int, float) and math.isfinite(x) for x in qpos):
+            raise ValueError(f"The initial pose requires {dim} finite joint values")
+        saved = copy.deepcopy(self.saved)
+        robots = saved.setdefault("overrides", {}).setdefault("robot", {})
+        robot_config = robots.setdefault(robot, {}).setdefault("config", {}).setdefault("robot", {})
+        robot_config["initial_qpos"] = list(qpos)
+        self._write(saved)
+
+    def _write(self, saved: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", dir=self.path.parent, delete=False) as stream:
             temporary = Path(stream.name)
@@ -149,7 +168,6 @@ class DeviceWorkspace:
             finally:
                 temporary.unlink(missing_ok=True)
         self.saved = saved
-        return resolved
 
     @staticmethod
     def difference(defaults: dict, values: dict) -> dict:
@@ -211,7 +229,7 @@ class DeviceWorkspace:
     def commands(
         self, selected: dict | None = None, values: dict | None = None
     ) -> dict[str, list[str]]:
-        selected = self.saved["selected"] if selected is None else selected
+        selected = dict(self.saved["selected"]) if selected is None else selected
         values = self.resolve(selected) if values is None else values
         commands = {}
         options = self.hardware.options(selected["robot"])
@@ -339,7 +357,7 @@ class DeviceWorkspace:
     def profile_values(self, camera: str, filename: str) -> tuple[dict, dict]:
         spec = self.catalog["camera"][camera]
         data = self.read_profile(camera, filename)
-        settings = {spec["profile_field"]: filename}
+        settings: dict[str, str | list[str]] = {spec["profile_field"]: filename}
         if mapping := spec.get("serial_mapping"):
             settings[mapping] = [
                 f"{name}={profile['serial']}" for name, profile in data["cameras"].items()

@@ -92,7 +92,7 @@ class DeviceProcesses:
 
     def start(self, component: str | None = None) -> None:
         self.workspace = DeviceWorkspace(self.workspace.path)
-        if not self.workspace.saved:
+        if not self.workspace.saved.get("selected"):
             raise ValueError("Apply the device selection before starting")
         commands = self.workspace.commands()
         if component is not None:
@@ -153,6 +153,7 @@ class DeviceProcesses:
                 self.commands[name] = command
                 started.append(name)
                 if token_from_stdin:
+                    assert process.stdin is not None
                     process.stdin.write((token + "\n").encode())
                     process.stdin.close()
                 if token:
@@ -533,12 +534,18 @@ class DeviceRequestHandler(socketserver.StreamRequestHandler):
                 self.manager.mark_ready(component, request["payload"]["pid"])
             elif action == "open_pico":
                 self.manager.open_pico()
+            elif action == "save_initial_qpos":
+                payload = request["payload"]
+                self.manager.workspace = DeviceWorkspace(self.manager.workspace.path)
+                self.manager.workspace.save_initial_qpos(payload["robot"], payload["qpos"])
             elif action == "save":
                 payload = request["payload"]
                 self.manager.workspace = DeviceWorkspace(self.manager.workspace.path)
                 values = payload.get("values")
                 if values is None:
                     values = self.manager.workspace.resolve(payload["selected"])
+                if "robot_mode" in payload:
+                    values["robot"]["mode"] = payload["robot_mode"]
                 commands = self.manager.workspace.commands(payload["selected"], values)
                 if any(
                     process.poll() is None and commands.get(name) != self.manager.commands.get(name)

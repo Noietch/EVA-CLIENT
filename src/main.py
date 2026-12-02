@@ -158,6 +158,11 @@ def parse_args() -> tuple[ConfigDict, int, str | None, bool]:
 
 def main() -> None:
     """Configure logging, parse CLI arguments, and launch the web application."""
+    if sys.argv[1:2] == ["agent"]:
+        from tools.agent.core.agent import main as agent_main
+
+        agent_main(sys.argv[2:])
+        return
     if sys.argv[1:2] == ["device"]:
         from core.devices.cli import main as device_main
 

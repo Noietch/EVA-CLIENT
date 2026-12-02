@@ -25,6 +25,15 @@ workflows depend on the loaded robot, policy, teleop, and evaluation config.
 | EVAL | Select model, task, scene, and trial; prepare the robot, run, stop, and score milestones |
 | RESULT | Browse saved evaluation results and replay synchronized video, robot motion, and state charts |
 
+## Set the initial pose in MANUAL
+
+Open **DEVICE** and find **TARGET / CURRENT QPOS** in the manual controls.
+
+- Adjust the joint and gripper sliders and click **Set target as initial pose** to save the displayed targets. This also works offline.
+- To teach a pose the robot already holds, click **Set measured pose as initial pose**. EVA reads all joints and grippers from the transport. Missing or stale feedback leaves the previous pose in place and displays an error.
+
+When **Initial pose saved** appears, click **Preview initial pose** to load it into the sliders and simulation. Click **Send to real** separately to move connected hardware. EVA saves the pose per robot type on this workstation and reloads it on startup. The default file is `~/.local/eva-client/hardware_config.yaml`. Set `EVA_WORKSTATION_PATH` to choose another path.
+
 ## Debug sessions and recordings
 
 DEBUG keeps executed sessions in the left sidebar. The default local root is

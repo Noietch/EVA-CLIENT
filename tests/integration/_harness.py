@@ -5,7 +5,7 @@ puts this directory on ``sys.path``). Keeps the fixture in conftest thin and let
 non-fixture tests reuse the same server lifecycle via ``serve_console``.
 
 Everything runs offline via the ``debug`` transport + ``mock`` policy, so no
-hardware, ROS, or policy server is required (see work_dirs/COMMONS notes).
+hardware, ROS, or policy server is required.
 """
 
 from __future__ import annotations
@@ -111,10 +111,6 @@ class _DebugTransport(TransportBridge):
 
 
 SYNC_STRATEGY = {"sync": {"type": "BaseInferStrategy", "args": {"execute_horizon": 5}}}
-MULTI_STRATEGY = {
-    "sync": {"type": "BaseInferStrategy", "args": {"execute_horizon": 5}},
-    "rtc": {"type": "RtcInferStrategy", "args": {}},
-}
 
 
 @dataclasses.dataclass

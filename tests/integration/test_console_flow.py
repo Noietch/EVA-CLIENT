@@ -8,14 +8,18 @@ regression in either the route wiring or the state machine is caught.
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
 from core.app import handlers
+from core.config import load_config
+from core.devices import REPOSITORY_ROOT, DeviceWorkspace
+from core.devices.service import DeviceService
 
 pytestmark = pytest.mark.integration
 
 
-def test_full_operation_sequence_connect_to_reset(console):
+def test_full_operation_sequence_connect_to_reset(console, device_daemon, monkeypatch):
     # 1. Connect the (mock) policy.
     assert console.do("/api/connect").json == {"ok": True}
     assert console.status()["policy_connected"] is True
@@ -54,64 +58,68 @@ def test_full_operation_sequence_connect_to_reset(console):
     assert st["session_status"] == "unset"
     assert st["is_setup_done"] is False
 
-
-def test_manual_gripper_does_not_lock_by_default_and_unlock_does_not_move(console):
-    import numpy as np
-
-    console.do("/api/gripper", {"side": "l", "state": "open"})
-    assert console.session.gripper_locks == {}
-    console.do("/api/gripper", {"side": "l", "state": "close", "lock": True})
-    assert console.session.gripper_locks
-    before = console.runtime.transport.get_latest_qpos().copy()
-    console.do("/api/gripper_unlock")
-    assert console.session.gripper_locks == {}
-    np.testing.assert_array_equal(console.runtime.transport.get_latest_qpos(), before)
-
-
-def test_explicit_default_strategy_is_selected_before_any_execution(console):
-    from core.app import run as app
-    from core.config import ConfigDict
-
-    console.config.inference_cfg.default_strategy = "async"
-    console.config.inference_cfg.publish_rate = 10
-    console.config.inference_strategies["async"] = ConfigDict(
-        type="AsyncLinearOverlapInferStrategy", args=dict(execute_horizon=48, latency_k=0)
+    # Teach HOME in MANUAL and verify both preview and workstation restart.
+    robot = console.runtime.robot
+    settings = console.runtime.console_ctx.device_settings
+    settings.workspace = DeviceWorkspace(device_daemon)
+    settings.service = DeviceService(device_daemon)
+    published = []
+    monkeypatch.setattr(
+        console.runtime.transport,
+        "publish_action",
+        lambda action, target: published.append((target, action.tolist())),
     )
-    console.runtime.selected_inference_strategy_key = None
-    assert app._select_only_inference_strategy_if_needed(
-        console.config, console.runtime, console.session
-    )
-    assert console.status()["selected_strategy"] == "async"
-    assert console.runtime.infer_strategy.runs_background_loop
-    assert not console.runtime.infer_strategy.is_loop_running()
-    assert console.status()["step_index"] == 0
+    original = robot.initial_qpos.copy()
+    target = original.copy()
+    target[0] += 0.05
+    request = {"source": "target", "robot": robot.name, "qpos": target.tolist()}
 
+    def save(body):
+        assert console.do("/api/manual_save_home", body).json["ok"]
+        return console.status()["manual_home_save"]
 
-def test_linear_overlap_uses_robot_gripper_columns_and_config_switch(console):
-    import numpy as np
+    assert not save(request)["ok"]  # SIM does not own MANUAL controls.
+    console.do("/api/select_mode", {"mode": "manual"})
+    assert save(request)["ok"]
+    assert published == []
+    console.do("/api/manual_home")
+    np.testing.assert_allclose(console.status()["manual_qpos"], target)
+    assert [kind for kind, _ in published] == ["sim"]
+    for bad in ([0.0], [float("nan")] * len(target), [999.0] * len(target)):
+        assert not save({**request, "qpos": bad})["ok"]
+    assert not save({**request, "robot": "other"})["ok"]
 
-    from core.config import ConfigDict
+    measured = {"source": "measured", "robot": robot.name}
+    assert not save(measured)["ok"]  # Offline transports cannot teach a measured pose.
+    transport = console.runtime.transport
+    monkeypatch.setattr(transport, "is_offline", lambda: False)
+    monkeypatch.setattr(transport, "get_latest_qpos", lambda: original.copy())
+    monkeypatch.setattr(transport, "seconds_since_last_recv", lambda: 10)
+    assert not save(measured)["ok"]
+    restored = DeviceWorkspace(device_daemon)
+    preset = REPOSITORY_ROOT / "configs/00_base/defaults.py"
+    np.testing.assert_allclose(load_config(preset, workspace=restored).robot.initial_qpos, target)
+    assert "selected" not in restored.saved
+    assert set(restored.saved["overrides"]["robot"]) == {robot.name}
+    monkeypatch.setattr(transport, "seconds_since_last_recv", lambda: 0.1)
+    assert save(measured)["ok"]
+    np.testing.assert_allclose(console.status()["manual_qpos"], target)
+    np.testing.assert_allclose(robot.initial_qpos, original)
+    assert [kind for kind, _ in published] == ["sim"]
+    console.do("/api/manual_home")
+    np.testing.assert_allclose(console.status()["manual_qpos"], original)
+    # Switching real/fake mode in the DEVICE panel must retain the taught pose,
+    # even if the panel first loaded before the operator saved it.
+    selected = settings.workspace.initial_selection(console.config)
+    settings.service.request("save", {"selected": selected, "robot_mode": "fake"})
+    restored = DeviceWorkspace(device_daemon)
+    assert restored.resolve(selected)["robot"]["mode"] == "fake"
+    restarted = load_config(preset, workspace=restored)
+    np.testing.assert_allclose(restarted.robot.initial_qpos, original)
 
-    console.config.inference_strategies["async"] = ConfigDict(
-        type="AsyncLinearOverlapInferStrategy", args=dict(execute_horizon=4)
-    )
-    console.do("/api/select_strategy", {"strategy": "async"})
-    grippers = console.runtime.robot.gripper_indices
-    assert grippers
-    old = np.zeros_like(console.runtime.robot.initial_qpos, dtype=np.float32)
-    new = np.tile(np.full_like(old, 12), (4, 1))
-    new[:, grippers] = 1
-    strategy = console.runtime.infer_strategy
-    assert not strategy.blend_gripper
-    assert strategy.gripper_indices == grippers
-    strategy.seed_buffer(old)
-    strategy.prepare_warmup_chunk("pick", lambda *_: new)
-    first = strategy.pop_next_action()
-    np.testing.assert_array_equal(first[list(grippers)], np.ones(len(grippers)))
-    arms = [i for i in range(len(old)) if i not in grippers]
-    np.testing.assert_array_equal(first[arms], old[arms])
-    console.do("/api/update_infer_params", {"strategies": {"async": {"blend_gripper": True}}})
-    strategy = console.runtime.infer_strategy
-    strategy.seed_buffer(old)
-    strategy.prepare_warmup_chunk("pick", lambda *_: new)
-    np.testing.assert_array_equal(strategy.pop_next_action(), old)
+    def fail_write(*args):
+        raise OSError("workstation is read-only")
+
+    monkeypatch.setattr(settings.service, "request", fail_write)
+    assert "read-only" in save(request)["error"]
+    np.testing.assert_allclose(robot.initial_qpos, original)

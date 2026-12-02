@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -30,10 +30,12 @@ try:
 except ImportError as exc:
     _PYROKI_IMPORT_ERROR: ImportError | None = exc
 
-    class PyrokiDualArm:  # type: ignore[no-redef]
-        pass
+    if not TYPE_CHECKING:
 
-    PyrokiSingleArm = None  # type: ignore[assignment]
+        class PyrokiDualArm:  # type: ignore[no-redef]
+            pass
+
+        PyrokiSingleArm = None  # type: ignore[assignment]
 else:
     _PYROKI_IMPORT_ERROR = None
 

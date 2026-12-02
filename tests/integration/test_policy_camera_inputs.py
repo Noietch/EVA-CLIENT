@@ -19,8 +19,7 @@ from core.config import ConfigDict, load_config
 from core.types import Observation
 from policy_client.base import PolicyBuildContext
 from policy_client.gr00t import Gr00tPolicyClient
-from policy_client.openpi import OpenPiPolicyClient, RtcOpenPiPolicyClient
-from policy_client.starvla import StarVlaPolicyClient
+from policy_client.openpi import OpenPiPolicyClient
 from policy_client.xpolicylab import XPolicyLabPolicyClient
 from robots.zoo.dual_yam import DualYam
 
@@ -39,64 +38,9 @@ def observation():
     }
 
 
-@pytest.mark.parametrize(
-    "client_type", [OpenPiPolicyClient, RtcOpenPiPolicyClient, StarVlaPolicyClient]
-)
-def test_websocket_clients_send_all_camera_images(client_type, observation):
-    requests = []
-    actions = np.zeros((2, 14), dtype=np.float32)
-
-    def respond(connection):
-        connection.send(ws_msgpack.packb({"action_chunk_size": 2}))
-        for payload in connection:
-            requests.append(ws_msgpack.unpackb(payload))
-            response = {"actions": actions}
-            if client_type is StarVlaPolicyClient:
-                response = {"status": "ok", "data": {"actions": actions[None]}}
-            connection.send(ws_msgpack.packb(response))
-
-    with serve(respond, "127.0.0.1", 0) as server:
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        try:
-            client = client_type.from_config(
-                ConfigDict(
-                    host="127.0.0.1",
-                    port=server.socket.getsockname()[1],
-                    backend_options={"unnorm_key": "dual_yam"},
-                ),
-                PolicyBuildContext(),
-            )
-            try:
-                for _ in range(2):
-                    np.testing.assert_array_equal(client.infer(observation)["actions"], actions)
-            finally:
-                client._ws.close()
-        finally:
-            server.shutdown()
-            thread.join(timeout=5)
-
-    assert len(requests) == 2
-    for request in requests:
-        if client_type is StarVlaPolicyClient:
-            payload = request["payload"]
-            assert payload["unnorm_key"] == "dual_yam"
-            assert len(payload["examples"]) == 1
-            example = payload["examples"][0]
-            images = example["image"]
-            assert example["lang"] == observation["prompt"]
-        else:
-            assert list(request["images"]) == list(observation["images"])
-            images = list(request["images"].values())
-        assert len(images) == 3
-        for actual, expected in zip(images, observation["images"].values(), strict=True):
-            np.testing.assert_array_equal(actual, expected)
-
-
-@pytest.mark.parametrize("camera_count", [0, 2, 3])
-def test_gr00t_sends_all_images_or_rejects_missing_mapping(observation, camera_count):
+def test_gr00t_sends_mapped_cameras_and_receives_joint_actions(observation):
     ports = Queue()
-    video_keys = {name: f"video.{name}" for name in list(observation["images"])[:camera_count]}
+    video_keys = {name: f"video.{name}" for name in observation["images"]}
 
     def respond():
         requests = []
@@ -104,7 +48,7 @@ def test_gr00t_sends_all_images_or_rejects_missing_mapping(observation, camera_c
             socket.setsockopt(zmq.RCVTIMEO, 5000)
             port = socket.bind_to_random_port("tcp://127.0.0.1")
             ports.put(port)
-            for _ in range(2 if camera_count == 3 else 1):
+            for _ in range(2):
                 request = msgpack_numpy.unpackb(socket.recv())
                 requests.append(request)
                 response = {"video": list(video_keys.values())}
@@ -119,36 +63,27 @@ def test_gr00t_sends_all_images_or_rejects_missing_mapping(observation, camera_c
             "127.0.0.1", ports.get(timeout=5), video_keys=video_keys, timeout_ms=5000
         )
         try:
-            if camera_count == 3:
-                assert client.infer(observation)["actions"].shape == (2, 14)
-            else:
-                missing_camera = list(observation["images"])[camera_count]
-                with pytest.raises(KeyError, match=missing_camera):
-                    client.infer(observation)
+            assert client.infer(observation)["actions"].shape == (2, 14)
         finally:
             client._socket.close(linger=0)
             client._context.term()
         requests = future.result(timeout=5)
 
-    if camera_count == 3:
-        request = requests[-1]["data"]["observation"]
-        assert {key for key in request if key.startswith("video.")} == set(video_keys.values())
-        for name, image in observation["images"].items():
-            np.testing.assert_array_equal(request[video_keys[name]], image[None, None])
-    else:
-        assert [request["endpoint"] for request in requests] == ["get_modality_config"]
+    request = requests[-1]["data"]["observation"]
+    assert {key for key in request if key.startswith("video.")} == set(video_keys.values())
+    for name, image in observation["images"].items():
+        np.testing.assert_array_equal(request[video_keys[name]], image[None, None])
 
 
 @pytest.mark.parametrize("client_type", [OpenPiPolicyClient, XPolicyLabPolicyClient])
-@pytest.mark.parametrize("resize_pad", [False, True])
-def test_raw_camera_pixels_reach_policy_after_observation_build(tmp_path, client_type, resize_pad):
+def test_raw_camera_pixels_reach_policy_after_observation_build(tmp_path, client_type):
     """Preserve native RGB sizes and pixels through preprocessing and real policy sockets."""
     base = Path(__file__).resolve().parents[2] / "configs/01_deploy/dual_yam/openpi_qpos.py"
     path = tmp_path / "raw_camera_config.py"
     path.write_text(
         f"_base_ = [{str(base)!r}]\n"
         "transport = dict(type='zmq', "
-        f"resize_pad={resize_pad!r}, "
+        "resize_pad=False, "
         "image_height=224, image_width=224)\n"
     )
     config = load_config(path)

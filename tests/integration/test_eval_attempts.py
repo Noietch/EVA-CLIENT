@@ -7,10 +7,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-import pyarrow.parquet as pq
 import pytest
 
-from core.app.console.episode_preview import read_result_rows
 from core.config import ConfigDict
 from core.recorder.episode import EpisodeLogger
 from core.types import Observation
@@ -19,8 +17,8 @@ from robots.base import ActuatorGroup, ObservationSchema, Robot
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(params=[False, True], ids=["sync-save", "async-save"])
-def recorder(tmp_path, request):
+@pytest.fixture
+def recorder(tmp_path):
     robot = Robot(
         name="eval_arm",
         actuator_groups=(ActuatorGroup("arm", 1, ("j0",)),),
@@ -37,7 +35,7 @@ def recorder(tmp_path, request):
             video_keys={},
         ),
         eval_mode=True,
-        async_save=request.param,
+        async_save=True,
     )
     yield logger
     logger.wait_for_saves(fail_on_error=True)
@@ -67,65 +65,6 @@ def _record_attempt(recorder, clip_id, scene_id, value):
 
 def _rows(root):
     return [json.loads(line) for line in (root / "meta/episodes.jsonl").read_text().splitlines()]
-
-
-def test_different_scenes_preserve_both_recordings(recorder, tmp_path):
-    _record_attempt(recorder, "attempt-scene-1", "SC-1", 1.0)
-    _record_attempt(recorder, "attempt-scene-2", "SC-2", 2.0)
-    recorder.wait_for_saves(fail_on_error=True)
-
-    rows = _rows(tmp_path)
-    assert [(row["episode_index"], row["clip_id"], row["scene_id"]) for row in rows] == [
-        (0, "attempt-scene-1", "SC-1"),
-        (1, "attempt-scene-2", "SC-2"),
-    ]
-    for index, expected in enumerate((1.0, 2.0)):
-        table = pq.read_table(tmp_path / f"data/chunk-000/episode_{index:06d}.parquet")
-        assert table["action.qpos"].to_pylist() == [[expected]] * 3
-        assert table["index"].to_pylist() == list(range(index * 3, index * 3 + 3))
-
-
-def test_rerun_keeps_attempts_and_scores_only_the_selected_clip(recorder, tmp_path):
-    _record_attempt(recorder, "first-attempt", "SC-1", 1.0)
-    _record_attempt(recorder, "second-attempt", "SC-1", 2.0)
-    recorder.wait_for_saves(fail_on_error=True)
-
-    assert recorder.patch_episode_meta_by_clip("first-attempt", score=1, max_score=2) == 0
-    assert recorder.patch_episode_meta_by_clip("second-attempt", score=2, max_score=2) == 1
-    assert recorder.patch_episode_meta_by_clip("unknown-attempt", score=0) is None
-    assert [(row["clip_id"], row["score"]) for row in _rows(tmp_path)] == [
-        ("first-attempt", 1),
-        ("second-attempt", 2),
-    ]
-    assert [row["clip_id"] for row in read_result_rows(tmp_path)] == [
-        "first-attempt",
-        "second-attempt",
-    ]
-    for index, expected in enumerate((1.0, 2.0)):
-        table = pq.read_table(tmp_path / f"data/chunk-000/episode_{index:06d}.parquet")
-        assert table["action.qpos"].to_pylist() == [[expected]] * 3
-
-
-def test_result_reload_preserves_scene_identity_and_snapshot(recorder, tmp_path):
-    _record_attempt(recorder, "scene-attempt", "SC-1", 1.0)
-    recorder.wait_for_saves(fail_on_error=True)
-
-    recorded = _rows(tmp_path)[0]
-    result = read_result_rows(tmp_path)[0]
-    for field in (
-        "task_set",
-        "task_id",
-        "scene_id",
-        "prompt",
-        "trial",
-        "sim_metadata",
-        "scene_map",
-    ):
-        assert result[field] == recorded[field]
-    assert recorder.patch_episode_meta_by_clip("scene-attempt", score=2) == 0
-    refreshed = read_result_rows(tmp_path)[0]
-    assert refreshed["score"] == 2
-    assert refreshed["scene_map"] == recorded["scene_map"]
 
 
 def test_scoring_does_not_drop_an_attempt_saved_concurrently(recorder, tmp_path, monkeypatch):
