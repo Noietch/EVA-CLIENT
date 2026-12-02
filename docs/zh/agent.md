@@ -43,7 +43,27 @@ cp -n configs/01_deploy/dual_yam/agent.example.py configs/01_deploy/dual_yam/age
 )
 ```
 
-在 `agent.harness` 中设置 `type="codex"`、`binary="~/.local/bin/codex"`，并填写服务商的模型 ID、Key 和支持 Responses 的地址，例如 `https://api.openai.com/v1`。
+使用 ChatGPT 账号时，在运行 EVA 的电脑上通过 Codex 登录并将凭据保存为文件。默认路径为 `~/.codex/auth.json`。如果设置过 `CODEX_HOME`，文件位于该目录。
+
+```bash
+~/.local/bin/codex -c 'cli_auth_credentials_store="file"' login
+~/.local/bin/codex -c 'cli_auth_credentials_store="file"' login status
+```
+
+把本机配置中 `agent` 下的 `harness` 替换为以下内容，并将 `model` 改为你的账号可用的模型。
+
+```python
+harness=dict(
+    type="codex",
+    binary="~/.local/bin/codex",
+    model="gpt-5.4",
+    auth_file="~/.codex/auth.json",
+),
+```
+
+配置里只填文件路径，支持绝对路径、以 `~` 开头的路径以及相对于当前配置文件的路径。每个任务开始时，EVA 都会读取最新的登录信息，为 Codex 内置的 OpenAI 服务创建私有临时会话。凭据续期由本机 Codex 管理。会话过期时，用 Codex 重新登录，再运行任务即可。
+
+使用兼容 Responses 的模型服务时，将 `auth_file` 换成 `api_key` 和 `base_url`，填写服务商的模型 ID 和地址，例如 `https://api.openai.com/v1`。
 
 ### Claude Code
 
@@ -102,7 +122,7 @@ EVA_WORKSTATION_PATH="$PWD/work_dirs/agent-fake-hardware.yaml" \
   "调用 get_info 和 get_observation，报告机器人类型、关节状态和可用相机。"
 ```
 
-`--check` 检查 CLI 版本和 MCP 工具列表。对外部模型的第一次请求在正式运行任务时发送。
+`--check` 检查 CLI 版本、MCP 工具列表以及已配置的 Codex 登录文件。正式运行任务时，EVA 才会向模型发送请求。
 
 试跑运动时，在本机配置中将 `agent_mcp.allow_motion` 改为 `True`，重启 EVA，然后在下发任务前选择 MANUAL 模式。上述 headless 启动方式可执行以下命令：
 
@@ -133,7 +153,7 @@ EVA_WORKSTATION_PATH="$PWD/work_dirs/agent-fake-hardware.yaml" \
 | `usage.json` | 模型接口实际返回的 token 用量 |
 | `observations/` | PEAR 每轮提交的 JPEG 和轨迹中的相对路径引用 |
 
-API Key 从记录中脱敏。任务文本、相机画面和模型响应会保存在本机日志目录。
+启动器会对终端输出和运行日志中的 API Key、Codex 登录令牌做脱敏处理。任务文本、相机画面和模型响应会保存在本机日志目录。
 
 ## 用沙盒启动外部 harness
 
@@ -157,7 +177,7 @@ Bubblewrap 提供独立的挂载、进程和 IPC 命名空间。子进程得到�
 
 ## MCP 工具
 
-端点默认为 `http://127.0.0.1:8765/mcp`。其他支持 Streamable HTTP MCP 的客户端可直接连接此地址。端口只监听本机；`agent.harness.api_key` 用于模型服务认证。
+端点默认为 `http://127.0.0.1:8765/mcp`。其他支持 Streamable HTTP MCP 的客户端可直接连接此地址。端口只监听本机。模型服务认证使用所选 harness 的 API Key 或 Codex 登录文件。
 
 | 工具 | 行为 |
 | --- | --- |

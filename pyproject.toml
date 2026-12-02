@@ -1,6 +1,6 @@
 [project]
 name = "eva-client"
-version = "0.1.0"
+version = "0.4.0"
 description = "Unified robot debugging client for VLA inference serving."
 readme = "README.md"
 license = "Apache-2.0"

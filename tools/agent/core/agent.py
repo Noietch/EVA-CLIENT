@@ -84,6 +84,22 @@ def main(argv: list[str] | None = None) -> None:
     if harness == "pear" and sandbox_enabled:
         parser.error("agent.sandbox applies to external harness binaries")
     config_dir = args.config.expanduser().resolve().parent
+    key = str(provider.get("api_key") or "").strip()
+    base_url = str(provider.get("base_url") or "").strip()
+    auth_file = provider.get("auth_file")
+    auth = None
+    secrets = (key,)
+    if auth_file is not None and auth_file != "":
+        if harness != "codex":
+            parser.error(f"{prefix}.auth_file is only supported by Codex")
+        if key or base_url:
+            parser.error(f"leave {prefix}.api_key and {prefix}.base_url empty when using auth_file")
+        if not isinstance(auth_file, str):
+            parser.error(f"{prefix}.auth_file must be a path")
+        try:
+            auth, secrets = adapter.read_auth_file(config_dir / Path(auth_file).expanduser())
+        except (ValueError, RuntimeError) as error:
+            parser.error(str(error))
     binary = None
     if harness != "pear":
         requested = str(provider.get("binary") or "").strip()
@@ -128,26 +144,28 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     model = str(provider.get("model") or "").strip()
-    key = str(provider.get("api_key") or "").strip()
-    base_url = str(provider.get("base_url") or "").strip().rstrip("/")
-    if not model or not key:
-        parser.error(f"set {prefix}.model and {prefix}.api_key")
-    try:
-        address = urlsplit(base_url)
-    except ValueError as error:
-        parser.error(f"invalid {prefix}.base_url: {error}")
-    if (
-        address.scheme not in {"http", "https"}
-        or not address.hostname
-        or address.username is not None
-        or address.query
-        or address.fragment
-    ):
-        parser.error(f"{prefix}.base_url must be an HTTP(S) URL without embedded credentials")
+    if not model:
+        parser.error(f"set {prefix}.model")
+    if auth is None:
+        if not key:
+            parser.error(f"set {prefix}.api_key")
+        base_url = base_url.rstrip("/")
+        try:
+            address = urlsplit(base_url)
+        except ValueError:
+            parser.error(f"invalid {prefix}.base_url")
+        if (
+            address.scheme not in {"http", "https"}
+            or not address.hostname
+            or address.username is not None
+            or address.query
+            or address.fragment
+        ):
+            parser.error(f"{prefix}.base_url must be an HTTP(S) URL without embedded credentials")
 
     try:
         log_dir = Path(section.get("log_dir") or "work_dirs/agent").expanduser().resolve()
-        journal = RunLog(log_dir, harness, model, args.prompt, key)
+        journal = RunLog(log_dir, harness, model, args.prompt, *secrets)
     except (OSError, ValueError, TypeError) as error:
         parser.exit(1, f"eva agent: cannot create the run log ({_error_message(error)})\n")
     print(f"Agent run: {journal.directory}", flush=True)
@@ -159,10 +177,12 @@ def main(argv: list[str] | None = None) -> None:
             exit_code = 0
         else:
             prompt = "Use the EVA robot MCP tools for the following task. Read get_info first.\n\n"
+            prompt += journal.redact(args.prompt) if auth is not None else args.prompt
             with TemporaryDirectory(prefix="eva-agent-") as temporary:
                 workspace = Path(temporary).resolve()
+                options = {"auth": auth} if auth is not None else {}
                 command, env = adapter.command(
-                    binary, model, base_url, mcp_url, workspace, prompt + args.prompt, key
+                    binary, model, base_url, mcp_url, workspace, prompt, key, **options
                 )
                 journal.event("harness_launch", sandbox=sandbox_enabled)
                 command, env = wrap(command, env, workspace, sandbox, config_dir)

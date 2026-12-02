@@ -10,6 +10,8 @@ agent = dict(
         base_url="https://api.anthropic.com",
         model="claude-sonnet-4-6",  # Use your provider's model ID. PEAR example: qwen3_8_27b.
         api_key="",  # Fill in the local copy. For unauthenticated local PEAR use "local".
+        # For a local Codex login, comment out base_url and api_key and use:
+        # auth_file="~/.codex/auth.json",
         # Optional PEAR settings:
         # max_steps=8,
         # max_tokens=4096,

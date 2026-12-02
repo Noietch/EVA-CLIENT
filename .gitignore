@@ -44,6 +44,7 @@ example/r5_orbbec/thirdparty/
 configs/**/*.local.py
 
 # Local credentials and secret material.
+auth.json
 .env
 .env.*
 !.env.example

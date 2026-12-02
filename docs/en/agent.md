@@ -44,7 +44,27 @@ Download the native release for your OS and CPU, install it under your user acco
 )
 ```
 
-In `agent.harness`, set `type="codex"` and `binary="~/.local/bin/codex"`. Enter the model ID, key, and Responses endpoint supplied by your provider, for example `https://api.openai.com/v1`.
+To use your ChatGPT login, sign in with Codex's file credential store on the EVA machine. The default file is `~/.codex/auth.json`. If you use a custom `CODEX_HOME`, use the file inside that directory.
+
+```bash
+~/.local/bin/codex -c 'cli_auth_credentials_store="file"' login
+~/.local/bin/codex -c 'cli_auth_credentials_store="file"' login status
+```
+
+Replace the `harness` block in your local config with the following and choose a model available to your account.
+
+```python
+harness=dict(
+    type="codex",
+    binary="~/.local/bin/codex",
+    model="gpt-5.4",
+    auth_file="~/.codex/auth.json",
+),
+```
+
+Set only the file path in the config. Paths may be absolute, start with `~`, or be relative to the config file. EVA reads the login at the start of each task and gives the built-in OpenAI provider a private, temporary session. The original Codex login manages refreshes. If a session expires, renew the login with Codex and run the task again.
+
+For a Responses-compatible endpoint, set `api_key` and `base_url` in place of `auth_file`. Use the endpoint and model ID supplied by your provider, for example `https://api.openai.com/v1`.
 
 ### Claude Code
 
@@ -103,7 +123,7 @@ In a third terminal, check MCP and run a read-only task with Codex or Claude Cod
   "Call get_info and get_observation. Report the robot type, joint state, and cameras."
 ```
 
-`--check` verifies the executable version and MCP tool discovery. The task
+`--check` verifies the executable version, MCP tool discovery, and any configured Codex login file. The task
 invocation sends the first model request. For a motion smoke test, set
 `agent_mcp.allow_motion=True`, restart EVA, and enter MANUAL mode:
 
@@ -138,7 +158,7 @@ The launcher prints the run directory. The default is
 | `usage.json` | Token usage reported by the selected runtime or model endpoint |
 | `observations/` | Camera JPEGs submitted to PEAR, referenced from the trajectory |
 
-The launcher redacts the configured API key. Task text, model content, and
+The launcher redacts the configured API key and Codex login tokens from console output and run logs. Task text, model content, and
 camera images are retained in the local run directory.
 
 ## Start an external harness in a sandbox
@@ -172,7 +192,7 @@ process. [Bubblewrap reference](https://manpages.debian.org/testing/bubblewrap/b
 
 Other Streamable HTTP clients can connect to
 `http://127.0.0.1:8765/mcp`. The listener binds to loopback.
-`agent.harness.api_key` authenticates model requests.
+Model requests use the selected harness's API key or Codex login.
 
 | Tool | Behavior |
 | --- | --- |

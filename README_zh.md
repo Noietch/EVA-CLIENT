@@ -83,7 +83,7 @@ EVA-Client 自带 Web 控制台，覆盖从设备启动到结果复盘的完整�
 
 ## 🎉 最新动态
 
-- 🔥 **[2026-12-01] 用 `eva agent` 让 Agent 观察和控制机器人。** 现在可以用自然语言向 Codex、Claude Code 或 [PEAR](https://github.com/mit-han-lab/pear) 训练的模型下发任务。Agent 通过本机 MCP 服务读取关节位置和相机图像，启用运动后可下发动作，再读取观测核对结果。每次运行都会保存执行轨迹和模型报告的 token 用量。[Agent 安装与配置示例](./docs/zh/agent.md)
+- 🔥 **[2026-12-01] EVA-Client 0.4.0 支持用 `eva agent` 观察和控制机器人。** 现在可以用自然语言向 Codex、Claude Code 或 [PEAR](https://github.com/mit-han-lab/pear) 训练的模型下发任务。Agent 通过本机 MCP 服务读取关节位置和相机图像，启用运动后可下发动作，再读取观测核对结果。每次运行都会保存执行轨迹和模型报告的 token 用量。[Agent 安装与配置示例](./docs/zh/agent.md)
 - 🔥 **[2026-11-17] EVA-Client 0.3.0：为完整数据闭环重新设计的控制台。** 在一个控制台里完成整场采集：规划任务（可带或不带参考照片），在新的 DEVICE 页启动机器人，带相机健康检查逐槽位采集，在新的 DASHBOARD 上监控产出与质检，然后审核、补采、交付。可参考端到端的[数据采集 SOP](./docs/zh/data_collection_sop.md)。评测现在基于任务集运行，支持里程碑和逐次尝试记录；原生接入 [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) 策略；coding-agent 技能迁移到 [`.agents/skills`](.agents/skills)。详见 [CHANGELOG](./CHANGELOG.md)。
 - 🔥 **[2026-08-28] EVA-Client 0.2.0。** 新增基于 WebXR 的 VR 手柄遥操作、ARX X5 硬件、双 YAM 主从臂数据采集，支持导出 LeRobot v3.0、MCAP 和 HDF5，并提供添加机器人、标定相机、调试机器人 SDK 的 coding-agent 技能。
 - 🔥 **[2026-08-28] EVA-MHS 预览版。** 受 Anthropic [Model Hardware Standard (MHS) 研究预览](https://www.anthropic.com/news/model-hardware-standard-research-preview)启发，EVA-MHS 探索面向机器人的 MHS 风格 agent-硬件接口。其 MCP 服务允许 coding agent 查看运行时状态、调用策略模型并直接控制机器人。EVA-MHS 目前位于 `dev/mcp_preview` 分支，将在后续版本正式发布。

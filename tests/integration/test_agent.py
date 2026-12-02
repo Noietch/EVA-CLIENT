@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from mcp.client.streamable_http import streamable_http_client
 from PIL import Image
 
 from tests.integration._agent_station import ROOT, eva, model_server, serve_station
+from tools.agent.core import agent
 
 pytestmark = pytest.mark.integration
 
@@ -232,10 +234,100 @@ def _claude_events(request, turn):
     ]
 
 
+def _exercise_codex_file_login(station, monkeypatch, capsys):
+    directory = station.config.parent
+    source = directory / "auth.json"
+    config = directory / "file_login.py"
+    log_dir = directory / "file-login-runs"
+    model = "fixture-model"
+    oauth = dict(
+        id_token="fixture-id-token",
+        access_token="fixture-access-token",
+        refresh_token="fixture-refresh-token",
+        account_id="fixture-account-id",
+    )
+    key = "fixture-api-key"
+    secrets = [*oauth.values(), key]
+
+    def configure(**overrides):
+        harness = dict(
+            _delete_=True, type="codex", binary="codex", model=model, auth_file=source.name
+        )
+        harness.update(overrides)
+        settings = dict(harness=harness, log_dir=str(log_dir))
+        config.write_text(f"_base_ = [{str(station.config)!r}]\nagent = {settings!r}\n")
+
+    launch = agent.launch
+    private_files = []
+
+    def inspect_launch(command, env, workspace, journal, record):
+        path = Path(env["CODEX_HOME"]) / "auth.json"
+        private_files.append(path)
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600 and path.is_relative_to(workspace)
+        task_dir = Path(command[command.index("-C") + 1])
+        assert task_dir.is_dir() and not path.is_relative_to(task_dir)
+        assert 'model_provider="openai"' in command and not any(
+            "model_providers.eva" in s for s in command
+        )
+        assert not {"OPENAI_BASE_URL", "CODEX_API_KEY", "EVA_AGENT_API_KEY"} & env.keys()
+        assert all(s not in repr(command) + repr(env) for s in secrets)
+        auth = json.loads(path.read_text())
+        if "tokens" in auth:
+            assert auth["auth_mode"] == "chatgptAuthTokens"
+            assert auth["tokens"] == {**oauth, "refresh_token": ""}
+            reported = oauth["access_token"]
+        else:
+            assert auth == {"auth_mode": "apikey", "OPENAI_API_KEY": key}
+            reported = key
+        # Exercise the real JSONL recorder and console redaction on success and CLI failure.
+        event = {"type": "item.completed", "item": {"type": "agent_message", "text": reported}}
+        program = (
+            f"import sys; print({json.dumps(event)!r}); print({reported!r}, file=sys.stderr); "
+            f"sys.exit({0 if 'tokens' in auth else 7})"
+        )
+        return launch([sys.executable, "-c", program], env, workspace, journal, record)
+
+    monkeypatch.setattr(agent, "launch", inspect_launch)
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("CODEX_API_KEY", "unused-environment-key")
+    configure()
+    for login in ({"auth_mode": "chatgpt", "tokens": oauth}, {"OPENAI_API_KEY": key}):
+        original = json.dumps(login)
+        source.write_text(original)
+        if "tokens" in login:
+            agent.main(["--config", str(config), "Read state " + oauth["refresh_token"]])
+        else:
+            with pytest.raises(SystemExit) as failed:
+                agent.main(["--config", str(config), "Read state " + key])
+            assert failed.value.code == 7
+        assert source.read_text() == original and not private_files[-1].exists()
+    output = capsys.readouterr()
+    logs = "".join(p.read_text() for p in log_dir.rglob("*.json*"))
+    assert "[redacted]" in output.out and "[redacted]" in output.err and "[redacted]" in logs
+    assert all(s not in output.out + output.err + logs for s in secrets)
+    assert len(private_files) == 2
+
+    for overrides, reason in (
+        ({"api_key": key}, "leave"),
+        ({"base_url": "http://127.0.0.1:1"}, "leave"),
+        ({"type": "claudecode"}, "only supported by Codex"),
+        ({"auth_file": "missing.json"}, "readable Codex login"),
+        ({}, "readable Codex login"),
+    ):
+        source.write_text("malformed " + key)
+        configure(**overrides)
+        with pytest.raises(SystemExit) as rejected:
+            agent.main(["--config", str(config), "--check"])
+        error = capsys.readouterr().err
+        assert rejected.value.code == 2 and reason in error and key not in error
+
+
 @pytest.mark.parametrize(
     "harness,model", [("codex", "gpt-5.4"), ("claudecode", "claude-sonnet-4-6")]
 )
-def test_external_cli_reads_robot_via_mcp_and_records_usage(tmp_path, harness, model):
+def test_external_cli_reads_robot_via_mcp_and_records_usage(
+    tmp_path, harness, model, monkeypatch, capsys
+):
     def respond(path, headers, request, turn):
         assert request["model"] == model
         if harness == "codex":
@@ -273,6 +365,8 @@ def test_external_cli_reads_robot_via_mcp_and_records_usage(tmp_path, harness, m
         assert all(name in check.stdout for name in ("get_info", "get_observation", "move", "stop"))
         assert not requests
         directory = _run(config, "Identify the robot. The local-test-only key must be redacted.")
+        if harness == "codex":
+            _exercise_codex_file_login(station, monkeypatch, capsys)
     assert len(requests) == 2
     assert "dual_yam" in (directory / "trajectory.json").read_text()
     assert json.loads((directory / "usage.json").read_text())["reports"]

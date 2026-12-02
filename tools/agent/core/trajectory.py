@@ -11,11 +11,11 @@ from typing import Any
 
 
 class RunLog:
-    def __init__(self, root: Path, harness: str, model: str, prompt: str, api_key: str):
+    def __init__(self, root: Path, harness: str, model: str, prompt: str, *secrets: str):
         folder = root / harness
         folder.mkdir(parents=True, exist_ok=True)
         self.directory = Path(mkdtemp(prefix=f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}-", dir=folder))
-        self._secret = api_key
+        self._secrets = sorted({secret for secret in secrets if secret}, key=len, reverse=True)
         self._stream = (self.directory / "events.jsonl").open("w", encoding="utf-8", buffering=1)
         self._run: dict[str, Any] = {
             "harness": harness,
@@ -29,7 +29,9 @@ class RunLog:
         self._write("run.json", self._run)
 
     def redact(self, text: str) -> str:
-        return text.replace(self._secret, "[redacted]") if self._secret else text
+        for secret in self._secrets:
+            text = text.replace(secret, "[redacted]")
+        return text
 
     def _clean(self, value: Any) -> Any:
         if isinstance(value, str):

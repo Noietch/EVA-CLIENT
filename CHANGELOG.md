@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Added `eva agent` to run natural-language tasks with Codex, Claude Code, or a model trained with [PEAR](https://github.com/mit-han-lab/pear). Set `agent.harness.type`, the model endpoint, and the API key in one configuration block. [Deployment example](./configs/01_deploy/dual_yam/agent.example.py)
+- Codex can also use a local login through `agent.harness.auth_file`. Each invocation creates a private session for the built-in OpenAI provider and redacts login tokens from its output. [Codex setup](./docs/en/agent.md#codex)
 - Exposed `get_info`, `get_observation`, `move`, and `stop` through EVA’s local robot MCP server. The evaluation preset gives agents read-only access to joint feedback and camera images during trials. [Evaluation example](./configs/03_evaluation/dual_yam_agent_eval.example.py)
 - Added per-run event logs, trajectories, and token-usage reports. Codex and Claude Code can also run in a Bubblewrap sandbox on Linux. [Agent guide](./docs/en/agent.md)
 
