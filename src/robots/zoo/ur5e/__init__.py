@@ -91,7 +91,7 @@ class UR5e(Robot):
         )
 
     def build_kinematics(self, **kwargs: Any) -> Any:
-        if _PYROKI_IMPORT_ERROR is not None:
+        if pyroki_arms is None:
             raise ImportError("UR5e kinematics requires the PyRoki/JAX dependencies") from (
                 _PYROKI_IMPORT_ERROR
             )

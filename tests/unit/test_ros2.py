@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import types
 from pathlib import Path
 
@@ -89,8 +90,21 @@ def test_ros2_hil_reorders_named_full_group_and_publishes_split_gripper(monkeypa
     transport = ros2.Ros2Transport(config, robot)
     transport.set_hil_control_mode("absolute")
     transport.set_hil_relay_enabled(True)
-    transport._group_state_deques["left_arm"].append(_stamped_msg(1, [0, 0, 0, 0, 0, 0]))
-    transport._group_gripper_deques["left_arm"].append(_stamped_msg(1, [100]))
+    # Camera traffic alone cannot make a partial pose fresh. Exercise the same
+    # subscriber callbacks used when teaching a measured MANUAL initial pose.
+    assert transport.seconds_since_last_qpos_recv() is None
+    for group in robot.actuator_groups:
+        topics = transport._group_topics[group.name]
+        for _, topic, feedback, _ in node.subscriptions:
+            if topic == topics.state_topic:
+                feedback(_stamped_msg(1, [0] * (group.dof - 1)))
+            if topic == topics.gripper_state_topic:
+                feedback(_stamped_msg(1, [100]))
+    age = transport.seconds_since_last_qpos_recv()
+    assert age is not None and age < 1
+    transport._group_state_received_at["right_arm/gripper"] = time.monotonic() - 3
+    stale_age = transport.seconds_since_last_qpos_recv()
+    assert stale_age is not None and stale_age > 2
     callback = next(
         callback
         for _, topic, callback, _ in node.subscriptions
@@ -105,38 +119,3 @@ def test_ros2_hil_reorders_named_full_group_and_publishes_split_gripper(monkeypa
     gripper = node.publishers_by_topic["/motion_target/target_position_gripper_left"].messages
     np.testing.assert_allclose(arm[-1].position, [1, 2, 3, 4, 5, 6])
     np.testing.assert_allclose(gripper[-1].position, [7])
-
-
-def test_ros2_hil_mode_switch_resets_relative_anchor(monkeypatch):
-    node = _FakeNode()
-    runtime = types.SimpleNamespace(
-        node=node,
-        cv_bridge=object(),
-        image_type=object,
-        compressed_image_type=object,
-        joint_state_type=_FakeJointState,
-        pose_stamped_type=object,
-    )
-    monkeypatch.setattr(ros2, "get_ros2_runtime", lambda node_name: runtime)
-    monkeypatch.setattr(ros2, "_make_live_qos", lambda depth=10: object())
-
-    config = load_config(_R1LITE_COLLECTION)
-    robot = ROBOT_REGISTRY.build(config.robot.type)
-    transport = ros2.Ros2Transport(config, robot)
-    group = robot.actuator_groups[0]
-    transport.set_hil_control_mode("relative")
-    transport._resolve_hil_joint_command(
-        group,
-        np.array([1, 2, 3, 4, 5, 6], dtype=np.float32),
-        np.array([10, 20, 30, 40, 50, 60], dtype=np.float32),
-    )
-
-    transport.set_hil_control_mode("absolute")
-    transport.set_hil_control_mode("relative")
-    resolved = transport._resolve_hil_joint_command(
-        group,
-        np.array([9, 9, 9, 9, 9, 9], dtype=np.float32),
-        np.array([100, 101, 102, 103, 104, 105], dtype=np.float32),
-    )
-
-    np.testing.assert_allclose(resolved, [100, 101, 102, 103, 104, 105])

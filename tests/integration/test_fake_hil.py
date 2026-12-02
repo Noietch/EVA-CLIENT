@@ -5,6 +5,7 @@ import threading
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from core.config import load_config
@@ -23,13 +24,9 @@ def _free_port() -> int:
     return port
 
 
-@pytest.mark.parametrize(
-    ("robot_name", "config_path"),
-    [("dual_yam", "configs/01_deploy/dual_yam/openpi_qpos.py")],
-)
-def test_zmq_transport_confirms_fake_hil_and_receives_user_action(
-    robot_name: str, config_path: str
-):
+def test_zmq_transport_confirms_fake_hil_and_receives_user_action():
+    robot_name = "dual_yam"
+    config_path = Path("configs/01_deploy/dual_yam/openpi_qpos.py")
     obs_port = _free_port()
     action_port = _free_port()
     obs_endpoint = f"tcp://127.0.0.1:{obs_port}"
@@ -37,7 +34,7 @@ def test_zmq_transport_confirms_fake_hil_and_receives_user_action(
     node = FakeRobotNode(robot_name, obs_endpoint, action_endpoint, 60.0, 8, 8)
     thread = threading.Thread(target=node.serve_forever, daemon=True)
     thread.start()
-    config = load_config(Path(config_path))
+    config = load_config(config_path)
     config.transport.type = "zmq"
     config.transport.sub_endpoint = obs_endpoint
     config.transport.pub_endpoint = action_endpoint
@@ -54,18 +51,24 @@ def test_zmq_transport_confirms_fake_hil_and_receives_user_action(
         started = transport.start_hil_control("relative")
         assert started.active is True
         group = robot.actuator_groups[0]
-        node.adjust_hil_joint(group.name, 0, 0.2)
+        expected = node.adjust_hil_joint(group.name, 0, 0.2)
 
         frame = None
         deadline = time.monotonic() + 2.0
         while time.monotonic() < deadline:
             frame = transport.get_hil_frame()
-            if frame is not None and frame.action_qpos is not None:
+            if (
+                frame is not None
+                and frame.action_qpos is not None
+                and np.allclose(frame.action_qpos[: group.dof], expected)
+            ):
                 break
             time.sleep(0.02)
         assert frame is not None
         assert frame.action_qpos is not None
         assert frame.action_qpos.shape == (robot.total_action_dim,)
+
+        np.testing.assert_allclose(frame.action_qpos[: group.dof], expected)
 
         stopped = transport.stop_hil_control()
         assert stopped.active is False

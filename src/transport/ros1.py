@@ -285,7 +285,7 @@ class Ros1Transport(_RosTransportBase):
         self._camera_deques: dict[str, collections.deque] = {}
         self._collection_camera_deques: dict[str, collections.deque] = {}
         self._group_state_deques: dict[str, collections.deque] = {}
-        self._group_state_received_at: dict[str, float] = {}
+        self._group_state_received_at: dict[str, float | None] = {}
         self._group_eef_deques: dict[str, collections.deque] = {}
 
         # Collection deques (populated only when collection is enabled)
@@ -389,6 +389,7 @@ class Ros1Transport(_RosTransportBase):
                 continue
             state_deque: collections.deque = collections.deque()
             self._group_state_deques[group.name] = state_deque
+            self._group_state_received_at[group.name] = None
             self._register_subscriber(
                 group_cfg.state_topic,
                 self._JointState,
@@ -470,20 +471,6 @@ class Ros1Transport(_RosTransportBase):
             msg_type,
             lambda msg, d=deque: self._append_collection_msg(d, msg),
         )
-
-    def _append_group_state(self, group_name: str, deque: collections.deque, msg: Any) -> None:
-        self._append_msg(deque, msg)
-        with self._deque_guard():
-            self._group_state_received_at[group_name] = time.monotonic()
-
-    def seconds_since_last_qpos_recv(self) -> float | None:
-        """Age of the stalest latest actuator-group state message."""
-        expected = tuple(self._group_state_deques)
-        with self._deque_guard():
-            if not expected or any(name not in self._group_state_received_at for name in expected):
-                return None
-            oldest = min(self._group_state_received_at[name] for name in expected)
-        return time.monotonic() - oldest
 
     def start_collection(self) -> None:
         with self._deque_guard():

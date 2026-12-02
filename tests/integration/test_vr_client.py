@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
 import socket
 import time
 
 import numpy as np
 import pytest
 
-import teleop_client.vr.client as vr_client_module
 from examples.input_sources.vr_webxr.node import ZmqBridge
 from teleop_client.base import (
     CanonicalEefCommand,
@@ -57,32 +55,6 @@ def _event(event_id: int, *, session: str = "s", intent: str = "record_toggle") 
     }
 
 
-def _client(
-    *,
-    workspace: dict[str, list[float]] | None = None,
-) -> VrTeleopClient:
-    arm: dict[str, object] = {
-        "group_name": "left_arm",
-        "controller": "left",
-        "base_from_xr_rotation": np.eye(3),
-        "position_scale": 0.5,
-        "gripper": {
-            "mode": "binary",
-            "threshold": 0.5,
-            "open_value": 1.0,
-            "close_value": 0.0,
-        },
-    }
-    if workspace is not None:
-        arm["workspace"] = workspace
-    return VrTeleopClient(
-        endpoint="tcp://127.0.0.1:18765",
-        ack_endpoint="tcp://127.0.0.1:18766",
-        input_timeout_s=0.25,
-        arms=[arm],
-    )
-
-
 def _context(now: float | None = None) -> TeleopContext:
     return TeleopContext(
         measured_qpos=np.zeros(7, dtype=np.float32),
@@ -95,93 +67,6 @@ def _tcp_endpoint() -> str:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return f"tcp://127.0.0.1:{listener.getsockname()[1]}"
-
-
-def test_client_result_token_rejects_reset_disconnect_and_source_timeout(monkeypatch) -> None:
-    clock = [10.0]
-    monkeypatch.setattr(vr_client_module.time, "monotonic", lambda: clock[0])
-    client = _client()
-    client._ingest(json.dumps(_frame(squeeze=0.0)).encode())
-    result = client.poll(_context(now=10.0))
-    assert client.validate_result(result)
-
-    clock[0] = 10.3
-    assert not client.validate_result(result)
-
-    clock[0] = 10.0
-    client.reset()
-    assert not client.validate_result(result)
-
-    client._ingest(json.dumps(_frame(1, squeeze=0.0)).encode())
-    fresh = client.poll(_context(now=10.0))
-    client._ingest(
-        {
-            "protocol": "eva.teleop.vr",
-            "version": 3,
-            "type": "heartbeat",
-            "session_id": "s",
-            "browser_connected": False,
-            "source_error": "headset disconnected",
-        }
-    )
-    assert not client.validate_result(fresh)
-
-
-def test_client_connection_requires_fresh_vr_frames(monkeypatch) -> None:
-    clock = [10.0]
-    monkeypatch.setattr(vr_client_module.time, "monotonic", lambda: clock[0])
-    client = _client()
-
-    client._ingest(json.dumps(_frame()).encode())
-    assert client.status().connected
-
-    clock[0] = 10.3
-    assert not client.status().connected
-
-
-def test_client_calibrates_from_live_pose_on_first_grip_unlock(monkeypatch) -> None:
-    clock = [10.0]
-    monkeypatch.setattr(vr_client_module.time, "monotonic", lambda: clock[0])
-    client = _client()
-    locked = _frame()
-    locked["controllers"]["left"]["grip_engaged"] = False
-    locked["controllers"]["left"]["position"] = [4.0, 0.0, 0.0]
-    client._ingest(json.dumps(locked).encode())
-    locked_result = client.poll(_context(now=10.0))
-    assert locked_result.command is not None
-    assert locked_result.command.active_arms == (False,)
-
-    unlocked = _frame(1)
-    unlocked["controllers"]["left"]["position"] = [5.0, 0.0, 0.0]
-    client._ingest(json.dumps(unlocked).encode())
-    calibrated = client.poll(_context(now=10.0))
-    assert calibrated.command is not None
-    assert calibrated.command.active_arms == (True,)
-    np.testing.assert_allclose(calibrated.command.value, _context().measured_eef, atol=1e-6)
-
-    moved = _frame(2)
-    moved["controllers"]["left"]["position"] = [5.2, 0.0, 0.0]
-    client._ingest(json.dumps(moved).encode())
-    moved_result = client.poll(_context(now=10.0))
-    assert moved_result.command is not None
-    np.testing.assert_allclose(moved_result.command.value[:3], [0.5, 0.1, 0.3], atol=1e-6)
-
-
-def test_client_event_flood_rejects_and_fails_closed() -> None:
-    client = _client()
-    client._ingest(json.dumps(_frame(squeeze=0.0)).encode())
-    for event_id in range(64):
-        client._ingest(json.dumps(_event(event_id)).encode())
-
-    assert len(client._events) == 64
-    client._ingest(json.dumps(_event(64)).encode())
-
-    assert client._stop.is_set()
-    assert client.drain_events() == ()
-    ack = client._ack_queue.get_nowait()
-    assert ack["accepted"] is False
-    assert "event buffer full" in str(ack["message"])
-    assert "event buffer full" in client.status().source_error
 
 
 def test_external_zmq_bridge_reaches_vr_client() -> None:

@@ -83,7 +83,8 @@ EVA-Client 自带 Web 控制台，覆盖从设备启动到结果复盘的完整�
 
 ## 🎉 最新动态
 
-- 🔥 **[2026-11-17] EVA-Client 0.3.0：为完整数据闭环重新设计的控制台。** 在一个控制台里完成整场采集：规划任务（可带或不带参考照片），在新的 DEVICE 页启动机器人，带相机健康检查逐槽位采集，在新的 DASHBOARD 上监控产出与质检，然后审核、补采、交付。可参考端到端的[数据采集 SOP](./docs/zh/data_collection_sop.md)。评测现在基于任务集运行，支持里程碑和逐次尝试记录；原生接入 [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) 策略；coding-agent 技能迁移到 [`.agents/skills`](.agents/skills)。客户端侧的 EVA-SIM 支持已就绪，仿真器即将发布。详见 [CHANGELOG](./CHANGELOG.md)。
+- 🔥 **[2026-12-01] 用 `eva agent` 让 Agent 观察和控制机器人。** 现在可以用自然语言向 Codex、Claude Code 或 [PEAR](https://github.com/mit-han-lab/pear) 训练的模型下发任务。Agent 通过本机 MCP 服务读取关节位置和相机图像，启用运动后可下发动作，再读取观测核对结果。每次运行都会保存执行轨迹和模型报告的 token 用量。[Agent 安装与配置示例](./docs/zh/agent.md)
+- 🔥 **[2026-11-17] EVA-Client 0.3.0：为完整数据闭环重新设计的控制台。** 在一个控制台里完成整场采集：规划任务（可带或不带参考照片），在新的 DEVICE 页启动机器人，带相机健康检查逐槽位采集，在新的 DASHBOARD 上监控产出与质检，然后审核、补采、交付。可参考端到端的[数据采集 SOP](./docs/zh/data_collection_sop.md)。评测现在基于任务集运行，支持里程碑和逐次尝试记录；原生接入 [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) 策略；coding-agent 技能迁移到 [`.agents/skills`](.agents/skills)。详见 [CHANGELOG](./CHANGELOG.md)。
 - 🔥 **[2026-08-28] EVA-Client 0.2.0。** 新增基于 WebXR 的 VR 手柄遥操作、ARX X5 硬件、双 YAM 主从臂数据采集，支持导出 LeRobot v3.0、MCAP 和 HDF5，并提供添加机器人、标定相机、调试机器人 SDK 的 coding-agent 技能。
 - 🔥 **[2026-08-28] EVA-MHS 预览版。** 受 Anthropic [Model Hardware Standard (MHS) 研究预览](https://www.anthropic.com/news/model-hardware-standard-research-preview)启发，EVA-MHS 探索面向机器人的 MHS 风格 agent-硬件接口。其 MCP 服务允许 coding agent 查看运行时状态、调用策略模型并直接控制机器人。EVA-MHS 目前位于 `dev/mcp_preview` 分支，将在后续版本正式发布。
 - 🔥 **[2026-07-22] 全新 RL 工作区。** 支持在策略 rollout 过程中进行人在环（HIL）干预，并实时可视化价值曲线。详见 [RL 工作区与 HIL 干预演示](./docs/zh/console.md#rl-and-human-intervention)。
@@ -219,6 +220,7 @@ ssh -N -L 9000:127.0.0.1:9000 '<user>@<policy-host>'
 | [🧾 数据采集 SOP](./docs/zh/data_collection_sop.md) | 端到端流程：规划、采集、监控、质检、修复、交付 |
 | [🗂️ 采集场景规划](./docs/zh/collection_scene_plan.md) | 任务集、场景、物体与采集槽位规划 |
 | [🔌 控制通道](./docs/zh/control-channel.md) | 用于部署、评测、RL 和采集的无界面 ZMQ 命令 |
+| [Agent 与机器人 MCP](./docs/zh/agent.md) | 配置 Codex、Claude Code 或经 PEAR 训练的模型，调用 EVA 机器人工具 |
 | [🔬 开发指南](./docs/zh/development.md) | 测试、lint、类型检查，以及如何模拟机器人端 |
 
 ## 🗺️ 路线图

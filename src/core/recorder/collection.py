@@ -919,6 +919,8 @@ class CollectionEpisodeWriter:
         sample_times = [float(sample.timestamp) for sample in samples]
         aligned_rows = []
         for frame_index, frame in enumerate(self._records):
+            if frame.timestamp is None:
+                raise ValueError("Cannot align a SIM state to a frame without a timestamp")
             timestamp = float(frame.timestamp)
             index = bisect.bisect_left(sample_times, timestamp)
             if index == 0:

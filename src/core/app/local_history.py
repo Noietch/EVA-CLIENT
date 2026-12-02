@@ -322,7 +322,8 @@ def begin_local_rollout(
 def finish_local_rollout(
     config: ConfigDict, runtime: RuntimeState, session: SessionState, reason: str = "stopped"
 ) -> None:
-    if not getattr(runtime, "local_rollout_id", None):
+    rollout_id = getattr(runtime, "local_rollout_id", None)
+    if not rollout_id:
         return
     from core.app.handlers.recording import (
         discard_rollout_episode,
@@ -332,7 +333,6 @@ def finish_local_rollout(
 
     store = history_store(config, runtime)
     session_id = runtime.local_session_id
-    rollout_id = runtime.local_rollout_id
     assert session_id is not None
     runtime.local_rollout_id = None  # finish once, including reentrant interrupts
     error = session.last_error

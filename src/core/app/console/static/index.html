@@ -759,7 +759,7 @@
               <button class="btn primary full" id="bm-send">SEND TO REAL ▶</button>
             </div>
             <div class="btn-grid">
-              <button class="btn full" id="bm-home">HOME ⌂</button>
+              <button class="btn full" id="bm-home" data-i18n="manual.home">Preview initial pose ⌂</button>
             </div>
             <div id="control-teleop-controls" hidden>
               <label class="collect-arm-gate" title="Enable teleop motion" data-i18n-title="manual.enableTeleop">
@@ -784,6 +784,11 @@
           <div class="card">
             <div class="manual-pose-legend" data-i18n="manual.targetCurrent">target / current</div>
             <div class="manual-sliders" id="manual-sliders-m"></div>
+            <div class="btn-grid">
+              <button class="btn full" id="bm-save-target" data-i18n="manual.saveTarget">Set target as initial pose</button>
+              <button class="btn full" id="bm-save-measured" data-i18n="manual.saveMeasured">Set measured pose as initial pose</button>
+            </div>
+            <div class="tune-status" id="manual-home-status" role="status"></div>
           </div>
         </div>
       </div>

@@ -967,6 +967,9 @@ class ZmqTransport(TransportBridge):
         """Latest joint state [qpos_dim] float32 from the dedicated qpos reader."""
         return self._qpos_reader.get_latest_qpos()
 
+    def seconds_since_last_qpos_recv(self) -> float | None:
+        return self._qpos_reader.seconds_since_last_recv()
+
     def get_control_feedback(self) -> tuple[np.ndarray | None, str | None]:
         """Return joint state and world identity from one dedicated-reader snapshot."""
         return self._qpos_reader.get_control_feedback()

@@ -275,6 +275,10 @@ class FakeRobotNode:
         if mode not in {"absolute", "relative"}:
             self._hil_error = f"Unsupported HIL control mode: {mode}"
             return
+        # ZMQ repeats the start message. A retry must preserve the operator's input.
+        if self._hil_active and self._hil_mode == mode:
+            self._hil_error = ""
+            return
         self._hil_mode = mode
         self._hil_input = self._qpos.copy()
         self._hil_input_anchor = self._qpos.copy()

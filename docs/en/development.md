@@ -10,6 +10,8 @@ the environment, or use synchronization/reinstallation commands.
 
 ## Checks
 
+The full suite runs 30 tests. Install the Python `dev` and `agent` extras, Node.js, Codex and Claude Code. Both executables must be on PATH. Linux also needs Bubblewrap with working user namespaces. The tests use local model endpoints and fake robots. For user-local CLI installations, run `export PATH="$HOME/.local/bin:$PATH"`. [Download and install](agent.md)
+
 Run checks from the repository root:
 
 ```bash
@@ -37,7 +39,7 @@ independent from machine-specific ROS pytest plugins and shared GPU activity.
 Use a focused selection for a small change, for example:
 
 ```bash
-make test-unit PYTEST='.venv/bin/python -m pytest tests/unit/test_control_channel.py'
+make test-unit PYTEST='.venv/bin/python -m pytest tests/unit/test_ros2.py'
 ```
 
 Python tests declare one layer marker: `unit`, `integration`, or `static`.

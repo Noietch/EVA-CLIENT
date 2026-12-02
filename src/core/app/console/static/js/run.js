@@ -1755,6 +1755,14 @@ function renderControl() {
       $("bm-home").disabled = true;
     }
     buildManualSliders(S.STATUS.manual_qpos);
+    const manual = S.STATUS.cli_mode === "manual";
+    const saved = S.STATUS.manual_home_save;
+    if (pendingHomeRevision !== (saved?.revision || 0)) pendingHomeRevision = null;
+    const saving = pendingHomeRevision !== null;
+    $("bm-save-target").disabled = saving || !manual || !S.manualActive || !S._manualSlidersBuilt;
+    $("bm-save-measured").disabled = saving || !manual || !S.CFG.manual_capable || !S.STATUS.transport_connected;
+    $("manual-home-status").textContent = saving ? t("manual.savingHome")
+      : saved?.ok ? t("manual.homeSaved") : (saved?.error || "");
     document.querySelectorAll("#manual-sliders-m input").forEach(input => {
       input.disabled = motionOwnedByTeleop;
     });
@@ -1861,6 +1869,23 @@ let _manualSendTimer = null;
 let _manualEditTs = 0;
 const MANUAL_ECHO_SUPPRESS_MS = 400;
 
+let pendingHomeRevision = null;
+
+async function saveManualHome(source) {
+    pendingHomeRevision = S.STATUS.manual_home_save?.revision || 0;
+    renderControl();
+    const body = { robot: S.CFG.robot_type, source };
+    if (source === "target") body.qpos = _manualQpos.slice();
+    try {
+      const result = await apiPost("/api/manual_save_home", body);
+      if (result.ok === false) throw new Error(result.error);
+    } catch (error) {
+      pendingHomeRevision = null;
+      renderControl();
+      window.alert(error.message);
+    }
+  }
+
 async function flushManualQpos() {
     if (_manualSendTimer) {
       clearTimeout(_manualSendTimer);
@@ -1956,6 +1981,6 @@ export {
   collectTaskValue, renderConfig, applyCollectTaskSelection, syncCollectTaskNavigation,
   renderRlGripper,
   enterManualSim, manualConnect, manualDisconnect, manualDispatchToggle,
-  renderManualConn, renderManualCurrent, renderManualTarget,
+  renderManualConn, renderManualCurrent, renderManualTarget, saveManualHome,
   syncGripperState,
 };

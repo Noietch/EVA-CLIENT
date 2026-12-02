@@ -170,6 +170,7 @@ class Ros2Transport(_RosTransportBase):
         self._camera_deques: dict[str, collections.deque] = {}
         self._collection_camera_deques: dict[str, collections.deque] = {}
         self._camera_is_compressed: dict[str, bool] = {}
+        self._group_state_received_at: dict[str, float | None] = {}
         self._group_state_deques: dict[str, collections.deque] = {}
         self._group_eef_deques: dict[str, collections.deque] = {}
         self._group_gripper_deques: dict[str, collections.deque] = {}
@@ -322,10 +323,11 @@ class Ros2Transport(_RosTransportBase):
                 continue
             state_deque: collections.deque = collections.deque()
             self._group_state_deques[group.name] = state_deque
+            self._group_state_received_at[group.name] = None
             self._node.create_subscription(
                 self._JointState,
                 group_cfg.state_topic,
-                lambda msg, d=state_deque: self._append_msg(d, msg),
+                lambda msg, g=group.name, d=state_deque: self._append_group_state(g, d, msg),
                 live_qos,
             )
             if group_cfg.eef_state_topic is not None:
@@ -340,10 +342,12 @@ class Ros2Transport(_RosTransportBase):
             if group_cfg.gripper_state_topic is not None:
                 gripper_deque: collections.deque = collections.deque()
                 self._group_gripper_deques[group.name] = gripper_deque
+                stream = f"{group.name}/gripper"
+                self._group_state_received_at[stream] = None
                 self._node.create_subscription(
                     self._JointState,
                     group_cfg.gripper_state_topic,
-                    lambda msg, d=gripper_deque: self._append_msg(d, msg),
+                    lambda msg, g=stream, d=gripper_deque: self._append_group_state(g, d, msg),
                     live_qos,
                 )
             self._group_cmd_publishers[group.name] = self._node.create_publisher(

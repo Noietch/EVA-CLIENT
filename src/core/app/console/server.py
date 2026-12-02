@@ -26,6 +26,7 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
+from functools import cached_property
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -103,6 +104,7 @@ from tools.conversion import (
     DatasetExportProgress,
     export_dataset,
 )
+from tools.datasets.auto_qc import dataset_arm_limits
 from tools.datasets.dataset_transfer import DatasetTransfer
 from tools.datasets.hf_task_sets import (
     fetch_assets,
@@ -169,7 +171,7 @@ class _CachedReviewEpisode:
     task: str
 
 
-_REVIEW_DATA_CACHE: OrderedDict[tuple[str, int], _CachedReviewEpisode] = OrderedDict()
+_REVIEW_DATA_CACHE: OrderedDict[tuple[str, int, int, int], _CachedReviewEpisode] = OrderedDict()
 
 
 @dataclasses.dataclass
@@ -678,6 +680,61 @@ class ConsoleContext:
         default_factory=OrderedDict
     )
 
+    @cached_property
+    def arm_joint_bounds(self) -> dict[int, tuple[str, float, float]]:
+        vis = self.runtime.robot.vis_config
+        if vis is not None:
+            try:
+                return dataset_arm_limits(vis.parts)
+            except (OSError, SyntaxError, ValueError, KeyError) as error:
+                logger.warning("Using default MANUAL joint limits: %s", error)
+        return {}
+
+    def save_manual_home(self, body: dict) -> None:
+        """Commit the current operator's pose without publishing any action."""
+        from core.devices import DeviceWorkspace
+        from core.devices.startup import qpos_feedback_age
+
+        config = self.runtime.active_config or self.config
+        if not (
+            self.session.mode is SessionMode.MANUAL
+            and body.get("robot") == self.runtime.robot.name == config.robot.type
+        ):
+            raise ValueError("Select MANUAL for the current robot before saving its initial pose")
+        source = body.get("source")
+        if source == "measured":
+            transport = self.runtime.transport
+            values = transport.get_latest_qpos()
+            age = qpos_feedback_age(transport)
+            if (
+                transport.is_offline()
+                or transport.is_shutdown()
+                or config.transport.get("disabled_groups")
+                or values is None
+                or age is None
+                or not 0 <= age <= 1.0
+            ):
+                raise ValueError("Fresh joint feedback is required for every actuator group")
+        elif source == "target":
+            values = body.get("qpos")
+            if not isinstance(values, list) or any(type(x) not in (float, int) for x in values):
+                raise ValueError("Provide numerical target values for all joints")
+        else:
+            raise ValueError("Select target or measured joints")
+        qpos = np.asarray(values, dtype=np.float64)
+        if qpos.shape != (self.runtime.robot.total_action_dim,) or not np.isfinite(qpos).all():
+            raise ValueError("The initial pose requires a finite value for every joint")
+        for index, limit in enumerate(_serialize_manual_qpos_limits(self)):
+            if not limit["min"] - 1e-6 <= qpos[index] <= limit["max"] + 1e-6:
+                raise ValueError(f"Joint {index + 1} exceeds its configured limits")
+        pose = qpos.tolist()
+        settings = self.device_settings
+        settings.service.request("save_initial_qpos", {"robot": config.robot.type, "qpos": pose})
+        settings.workspace = DeviceWorkspace(settings.workspace.path)
+        self.runtime.robot.initial_qpos = qpos.astype(np.float32)
+        self.config.robot.initial_qpos = pose
+        config.robot.initial_qpos = pose
+
     def ckpt_label(self, slot: int | None) -> str | None:
         """Anonymized operator label for a blind ckpt slot (0 -> "Model A"); None when slot None."""
         return None if slot is None else f"Model {chr(ord('A') + slot)}"
@@ -1105,6 +1162,9 @@ def _serialize_manual_qpos_limits(ctx: ConsoleContext) -> list[dict[str, float]]
     limits = [
         {"min": -3.2, "max": 3.2, "step": 0.005} for _ in range(ctx.runtime.robot.total_action_dim)
     ]
+    for index, (_, lower, upper) in ctx.arm_joint_bounds.items():
+        if 0 <= index < len(limits):
+            limits[index].update(min=lower, max=upper)
     gripper_min = float(min(config.robot.gripper_open, config.robot.gripper_close))
     gripper_max = float(max(config.robot.gripper_open, config.robot.gripper_close))
     gripper_step = float((gripper_max - gripper_min) / 1000.0)
@@ -1136,7 +1196,8 @@ def _scene_plan_root(
         if not (root / "tasks.csv").is_file():
             raise ValueError(f"evaluation task-set is missing {root / 'tasks.csv'}")
         return root
-    directories = (config.get("collection") or {}).get("task_set_dir") if config else None
+    collection = (config.get("collection") or {}) if config else {}
+    directories = collection.get("task_set_dir")
     if not directories:
         raise ValueError("collection task-set directory is not configured")
     if isinstance(directories, (str, Path)):
@@ -1144,7 +1205,7 @@ def _scene_plan_root(
     for directory in directories:
         root = _resolve_runtime_path(str(directory)).expanduser().resolve()
         if (root / "tasks.csv").is_file():
-            alias = (config.get("collection") or {}).get("task_set_name") or root.name
+            alias = collection.get("task_set_name") or root.name
             if dataset is None or dataset in {alias, root.name}:
                 return root
         elif root.is_dir():
@@ -1682,6 +1743,7 @@ def _serialize_status(ctx: ConsoleContext, *, include_history: bool = False) -> 
         "follow_human_gripper": s.follow_human_gripper,
         "gripper_locks": dict(s.gripper_locks),
         "manual_dispatch": s.manual_dispatch,
+        "manual_home_save": s.manual_home_save,
         "manual_publish_active": s.manual_publish_active,
         "manual_qpos": (
             None if s.manual_qpos is None else np.asarray(s.manual_qpos, dtype=float).tolist()
@@ -4211,6 +4273,9 @@ class ConsoleRequestHandler(BaseHTTPRequestHandler):
         qpos = body.get("qpos", [])
         self._enqueue_ok("web:manual_qpos:" + ",".join(str(float(x)) for x in qpos))
 
+    def _post_manual_save_home(self, body: dict) -> None:
+        self._enqueue_ok("web:manual_save_home:" + json.dumps(body))
+
     def _post_manual_send(self, _body: dict) -> None:
         self.ctx.session.manual_publish_active = True
         self._enqueue_ok("web:manual_send")
@@ -4827,6 +4892,7 @@ _POST_ROUTES = {
     "/api/update_infer_params": ConsoleRequestHandler._post_update_infer_params,
     "/api/rollout_intervention_enabled": ConsoleRequestHandler._post_rollout_intervention_enabled,
     "/api/operator_action": ConsoleRequestHandler._post_operator_action,
+    "/api/manual_save_home": ConsoleRequestHandler._post_manual_save_home,
     "/api/manual_qpos": ConsoleRequestHandler._post_manual_qpos,
     "/api/manual_send": ConsoleRequestHandler._post_manual_send,
     "/api/manual_dispatch": ConsoleRequestHandler._post_manual_dispatch,

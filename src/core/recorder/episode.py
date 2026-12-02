@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import threading
 import time
+import traceback
 import uuid
 from collections import deque
 from collections.abc import Callable
@@ -82,7 +83,9 @@ _EVAL_META_KEYS = ("score", "max_score", "milestones", "note", "scored_at", "dur
 def _trim_process_allocator() -> None:
     """Return freed save-worker arenas to the operating system on glibc hosts."""
     libc = ctypes.CDLL(None)
-    malloc_trim = libc.malloc_trim
+    malloc_trim = getattr(libc, "malloc_trim", None)
+    if malloc_trim is None:
+        return
     malloc_trim.argtypes = [ctypes.c_size_t]
     malloc_trim.restype = ctypes.c_int
     released = bool(malloc_trim(0))
@@ -940,7 +943,7 @@ class EpisodeLogger:
                 target=self._save_queue_worker, name="episode_save_worker", daemon=True
             )
             self._save_worker = worker
-        worker.start()
+            worker.start()
 
     def _save_queue_worker(self) -> None:
         while True:
@@ -955,7 +958,11 @@ class EpisodeLogger:
                 self._write_job(job)
                 self._record_completed_job(job)
             except BaseException as exc:  # keep the worker alive across one bad job
-                logger.exception("Failed saving episode %d", job.episode_index)
+                # Queued logging handlers may retain records. Store the traceback as text
+                # so a failed decoder's stack cannot keep a capture journal or images alive.
+                logger.error(
+                    "Failed saving episode %d\n%s", job.episode_index, traceback.format_exc()
+                )
                 with self._lock:
                     job.status = "failed"
                     job.error = str(exc)

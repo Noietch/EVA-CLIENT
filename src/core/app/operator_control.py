@@ -6,7 +6,13 @@ import logging
 import time
 from collections.abc import Callable
 
-from core.app.state import RuntimeState, SessionMode, SessionState, SessionStatus
+from core.app.state import (
+    CollectionReviewEvent,
+    RuntimeState,
+    SessionMode,
+    SessionState,
+    SessionStatus,
+)
 from core.config import ConfigDict
 from teleop_client.base import TeleopOperatorEvent
 
@@ -239,14 +245,14 @@ def handle_teleop_operator_event(
             message = "Collection review is unavailable in the RL workspace"
         else:
             action = "toggle_qc" if event.intent == "intervention_toggle" else event.intent[7:]
-            runtime.collection_review_events = (
-                *runtime.collection_review_events,
-                {
-                    "id": f"{event.session_id}:{event.event_id}",
-                    "action": action,
-                    "created_at": time.monotonic(),
-                },
-            )[-64:]
+            review_event = CollectionReviewEvent(
+                id=f"{event.session_id}:{event.event_id}",
+                action=action,
+                created_at=time.monotonic(),
+            )
+            runtime.collection_review_events = (*runtime.collection_review_events, review_event)[
+                -64:
+            ]
             accepted = True
             message = "Collection review input received"
     elif event.intent == "arm_toggle":

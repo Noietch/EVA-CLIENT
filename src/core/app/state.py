@@ -11,7 +11,7 @@ import logging
 import queue
 import threading
 from collections import deque
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 import numpy as np
 
@@ -51,6 +51,12 @@ class SessionMode(str, enum.Enum):
     MANUAL = "manual"
     STEP = "step"
     COLLECT = "collect"
+
+
+class CollectionReviewEvent(TypedDict):
+    id: str
+    action: str
+    created_at: float
 
 
 class SessionStatus(str, enum.Enum):
@@ -136,6 +142,7 @@ class SessionState:
     gripper_locks: dict[str, float] = dataclasses.field(default_factory=dict)
     manual_qpos: np.ndarray | None = None
     manual_real_qpos: np.ndarray | None = None
+    manual_home_save: dict | None = None
     manual_publish_active: bool = False
     manual_dispatch: str = "stage"
     last_error: str = ""
@@ -248,7 +255,7 @@ class RuntimeState:
     prompt_ready: threading.Event | None = None
     infer_strategy: BaseInferStrategy | None = None  # pyright: ignore[reportGeneralTypeIssues]
     episode_logger: EpisodeLogger | None = None
-    collection_review_events: tuple[dict[str, object], ...] = ()
+    collection_review_events: tuple[CollectionReviewEvent, ...] = ()
     collection_teleop_armed: bool = False
     collection_teleop_active: bool = False
     teleop_client: Any | None = None

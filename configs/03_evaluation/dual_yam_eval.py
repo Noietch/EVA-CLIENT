@@ -8,7 +8,7 @@ eval_cfg = dict(
     checkpoints=[
         dict(
             name="dual_yam_eef",
-            config="../01_deploy/dual_yam/openpi_eef.py",
+            config="{{ fileDirname }}/../01_deploy/dual_yam/openpi_eef.py",
             port=9000,
         ),
     ],
