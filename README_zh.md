@@ -36,9 +36,9 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e ".[de
 .venv/bin/eva --language zh   # 打开 http://127.0.0.1:8080
 ```
 
-<p align="center">
-  <video src="https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2" controls muted></video>
-</p>
+https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2
+
+[观看 1080p 演示视频（MP4）](https://colalab.net/projects/eva-client/assets/demos/promo.mp4)
 
 ## ✨ 核心特性
 
