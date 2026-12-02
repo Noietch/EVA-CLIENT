@@ -1,6 +1,6 @@
 <p align="center">
   <br>
-  <a href="https://colalab.net/projects/eva-client/"><img src="assets/eva-logo.svg" alt="EVA-Client Logo" width="75%"></a>
+  <a href="https://noietch.github.io/projects/eva-client/"><img src="assets/eva-logo.svg" alt="EVA-Client Logo" width="75%"></a>
   <br>
 </p>
 
@@ -14,14 +14,14 @@
 <a href="https://arxiv.org/abs/2607.02646"><img src="https://img.shields.io/badge/arXiv-2607.02646-b31b1b.svg" alt="arXiv"></a>
 <a href="https://github.com/Noietch/EVA-CLIENT/pulls"><img src="https://img.shields.io/badge/PR-welcome-55EB99.svg" alt="PRs welcome"></a>
 <a href="https://github.com/Noietch/EVA-CLIENT/stargazers"><img src="https://img.shields.io/github/stars/Noietch/EVA-CLIENT?style=flat&logo=github&cacheSeconds=60" alt="GitHub Stars"></a>
-<a href="https://colalab.net/projects/eva-client/"><img src="https://img.shields.io/badge/Website-EVA--Client-FB8C2E?style=flat&logo=googlechrome&logoColor=white" alt="项目主页"></a>
+<a href="https://noietch.github.io/projects/eva-client/"><img src="https://img.shields.io/badge/Website-EVA--Client-FB8C2E?style=flat&logo=googlechrome&logoColor=white" alt="项目主页"></a>
 </p>
 
 <p align="center">
-<a href="https://colalab.net/projects/eva-client/docs/introduction.zh.html">📖 中文文档</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/docs/introduction.html">📖 English Documentation</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/paper/EVA_Client_Report.pdf">📄 技术报告</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/">🌐 项目主页</a>
+<a href="https://noietch.github.io/projects/eva-client/zh/docs/introduction/">📖 中文文档</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/docs/introduction/">📖 English Documentation</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/paper/EVA_Client_Report.pdf">📄 技术报告</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/">🌐 项目主页</a>
 </p>
 
 > ⭐ 如果 EVA-Client 对你有帮助，欢迎点击右上角的 "Star" 按钮支持我们，这是我们持续前进的动力！
@@ -38,7 +38,7 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e ".[de
 
 https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2
 
-[观看 1080p 演示视频（MP4）](https://colalab.net/projects/eva-client/assets/demos/promo.mp4)
+[观看 1080p 演示视频（MP4）](https://noietch.github.io/projects/eva-client/media/overview.mp4)
 
 ## ✨ 核心特性
 
@@ -93,7 +93,7 @@ EVA-Client 自带 Web 控制台，覆盖从设备启动到结果复盘的完整�
 
 - 🔥 **[2026-07-18] 无界面 CLI + ZMQ 控制通道。** 只用一个 `.py` 配置、无需浏览器即可驱动部署 / 评测 / RL / 采集全流程，控制台上的每个按钮（包括 HIL 接管）都映射到 ZMQ socket。详见 [`docs/zh/console.md`](./docs/zh/console.md) 和 [`docs/zh/control-channel.md`](./docs/zh/control-channel.md)。
 - 🔥 **[2026-07-03] EVA-Client 正式开源！**
-- 🔥 **[2026-07-03] 论文、文档和项目主页上线！** 阅读[技术报告](https://colalab.net/projects/eva-client/paper/EVA_Client_Report.pdf)，浏览[中文文档](https://colalab.net/projects/eva-client/docs/introduction.zh.html)（[English](https://colalab.net/projects/eva-client/docs/introduction.html)），访问[项目主页](https://colalab.net/projects/eva-client/)。
+- 🔥 **[2026-07-03] 论文、文档和项目主页上线！** 阅读[技术报告](https://noietch.github.io/projects/eva-client/paper/EVA_Client_Report.pdf)，浏览[中文文档](https://noietch.github.io/projects/eva-client/zh/docs/introduction/)（[English](https://noietch.github.io/projects/eva-client/docs/introduction/)），访问[项目主页](https://noietch.github.io/projects/eva-client/)。
 
 </details>
 

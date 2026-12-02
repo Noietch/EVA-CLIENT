@@ -1,6 +1,6 @@
 <p align="center">
   <br>
-  <a href="https://colalab.net/projects/eva-client/"><img src="assets/eva-logo.svg" alt="EVA-Client Logo" width="75%"></a>
+  <a href="https://noietch.github.io/projects/eva-client/"><img src="assets/eva-logo.svg" alt="EVA-Client Logo" width="75%"></a>
   <br>
 </p>
 
@@ -14,14 +14,14 @@
 <a href="https://arxiv.org/abs/2607.02646"><img src="https://img.shields.io/badge/arXiv-2607.02646-b31b1b.svg" alt="arXiv"></a>
 <a href="https://github.com/Noietch/EVA-CLIENT/pulls"><img src="https://img.shields.io/badge/PR-welcome-55EB99.svg" alt="PRs welcome"></a>
 <a href="https://github.com/Noietch/EVA-CLIENT/stargazers"><img src="https://img.shields.io/github/stars/Noietch/EVA-CLIENT?style=flat&logo=github&cacheSeconds=60" alt="GitHub Stars"></a>
-<a href="https://colalab.net/projects/eva-client/"><img src="https://img.shields.io/badge/Website-EVA--Client-FB8C2E?style=flat&logo=googlechrome&logoColor=white" alt="Project Page"></a>
+<a href="https://noietch.github.io/projects/eva-client/"><img src="https://img.shields.io/badge/Website-EVA--Client-FB8C2E?style=flat&logo=googlechrome&logoColor=white" alt="Project Page"></a>
 </p>
 
 <p align="center">
-<a href="https://colalab.net/projects/eva-client/docs/introduction.html">📖 English Documentation</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/docs/introduction.zh.html">📖 中文文档</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/paper/EVA_Client_Report.pdf">📄 Technical Report</a> &nbsp;｜&nbsp;
-<a href="https://colalab.net/projects/eva-client/">🌐 Project Page</a>
+<a href="https://noietch.github.io/projects/eva-client/docs/introduction/">📖 English Documentation</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/zh/docs/introduction/">📖 中文文档</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/paper/EVA_Client_Report.pdf">📄 Technical Report</a> &nbsp;｜&nbsp;
+<a href="https://noietch.github.io/projects/eva-client/">🌐 Project Page</a>
 </p>
 
 > ⭐ If EVA-Client helps you, please click the "Star" button in the upper right corner. It keeps us going!
@@ -38,7 +38,7 @@ uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -e ".[de
 
 https://github.com/user-attachments/assets/09cf8c98-396d-45d0-bd38-8603412ec3c2
 
-[Watch the demo in 1080p (MP4)](https://colalab.net/projects/eva-client/assets/demos/promo.mp4)
+[Watch the demo in 1080p (MP4)](https://noietch.github.io/projects/eva-client/media/overview.mp4)
 
 ## ✨ Key Features
 
@@ -93,7 +93,7 @@ For a tour of all eight tabs, see [🧭 Web console](./docs/en/console.md).
 
 - 🔥 **[2026-07-18] Headless CLI + ZMQ control channel.** Drive the full deploy / eval / RL / collect loop from a single `.py` config without the browser, with every console button (HIL takeover included) mirrored on a ZMQ socket. See [`docs/en/console.md`](./docs/en/console.md) and [`docs/en/control-channel.md`](./docs/en/control-channel.md).
 - 🔥 **[2026-07-03] EVA-Client is open-sourced!**
-- 🔥 **[2026-07-03] Paper, docs, and project page are live!** Read the [Technical Report](https://colalab.net/projects/eva-client/paper/EVA_Client_Report.pdf), browse the [Documentation](https://colalab.net/projects/eva-client/docs/introduction.html) ([Chinese](https://colalab.net/projects/eva-client/docs/introduction.zh.html)), and visit the [Project Page](https://colalab.net/projects/eva-client/).
+- 🔥 **[2026-07-03] Paper, docs, and project page are live!** Read the [Technical Report](https://noietch.github.io/projects/eva-client/paper/EVA_Client_Report.pdf), browse the [Documentation](https://noietch.github.io/projects/eva-client/docs/introduction/) ([Chinese](https://noietch.github.io/projects/eva-client/zh/docs/introduction/)), and visit the [Project Page](https://noietch.github.io/projects/eva-client/).
 
 </details>
 
